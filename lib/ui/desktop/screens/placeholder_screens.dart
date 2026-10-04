@@ -823,6 +823,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                         paymentMode: paymentMode,
                         referenceNumber: receiptNo,
                         remarks: 'Payment against Purchase Bill #$billNo',
+                        paymentDate: parsedBillDate,
                       );
                     }
 
@@ -840,6 +841,8 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
                       receiptNo: receiptNo,
                       items: billItems,
                       createdAt: parsedBillDate,
+                      itemsSubtotal: totalInvoiceAmount,
+                      netTaxableAmount: totalInvoiceAmount,
                     ));
 
                     // 4. Optionally Print Supplier Payment Receipt Slip
@@ -1331,6 +1334,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
     final refController = TextEditingController();
     final remarksController = TextEditingController();
     String selectedMode = 'Cash';
+    DateTime selectedDate = DateTime.now();
     bool printReceipt = false;
 
     showDialog(
@@ -1381,7 +1385,44 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
+
+                    // Payment Date Field
+                    const Text('Payment Date', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                    const SizedBox(height: 6),
+                    InkWell(
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: selectedDate,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime(2035),
+                        );
+                        if (picked != null) {
+                          setDialogState(() => selectedDate = picked);
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: Colors.grey.shade400),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.calendar_today, size: 16, color: AppColors.primary),
+                            const SizedBox(width: 8),
+                            Text(
+                              DateFormat('dd-MM-yyyy').format(selectedDate),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                            ),
+                            const Spacer(),
+                            const Text('Change', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
 
                     // Amount Field
                     const Text('Payment Amount (₹)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
@@ -1494,6 +1535,7 @@ class _SuppliersScreenState extends State<SuppliersScreen> {
                       paymentMode: selectedMode,
                       referenceNumber: refNo,
                       remarks: remarks,
+                      paymentDate: selectedDate,
                     );
 
                     if (ctx.mounted) {

@@ -310,6 +310,38 @@ class _BillScannerScreenState extends State<BillScannerScreen> {
       _scannedBill!.invoiceNumber = _invoiceNoController.text.trim();
       _scannedBill!.invoiceDate = _invoiceDateController.text.trim();
       _scannedBill!.grandTotal = double.tryParse(_grandTotalController.text) ?? _scannedBill!.grandTotal;
+      _scannedBill!.billDiscountPercent = double.tryParse(_billDiscountController.text) ?? _scannedBill!.billDiscountPercent;
+
+      final sub = double.tryParse(_subtotalController.text);
+      if (sub != null && sub > 0) {
+        _scannedBill!.printedSubtotal = sub;
+      }
+
+      final dis = double.tryParse(_printedDiscountController.text);
+      if (dis != null) {
+        _scannedBill!.printedDiscount = dis;
+        _scannedBill!.billDiscountAmount = dis;
+      }
+
+      final tax = double.tryParse(_taxableController.text);
+      if (tax != null && tax > 0) {
+        _scannedBill!.printedTaxable = tax;
+      }
+
+      final cgst = double.tryParse(_cgstController.text);
+      if (cgst != null) {
+        _scannedBill!.printedCgst = cgst;
+      }
+
+      final sgst = double.tryParse(_sgstController.text);
+      if (sgst != null) {
+        _scannedBill!.printedSgst = sgst;
+      }
+
+      final roff = double.tryParse(_roundOffController.text);
+      if (roff != null) {
+        _scannedBill!.printedRoundOff = roff;
+      }
     }
   }
 

@@ -416,6 +416,9 @@ class BillOcrService {
     }
   }
 
+  // Gemini API Key (configurable via --dart-define=GEMINI_API_KEY or Scanner Settings)
+  static const String _defaultApiKey = String.fromEnvironment('GEMINI_API_KEY', defaultValue: '');
+
   Future<String> getApiKey() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_prefApiKey);
@@ -423,6 +426,10 @@ class BillOcrService {
     if (saved != null && saved.trim().isNotEmpty) {
       debugPrint('Using saved API key from preferences (ends with: ...${saved.trim().length > 6 ? saved.trim().substring(saved.trim().length - 6) : saved.trim()})');
       return saved.trim();
+    }
+    if (_defaultApiKey.isNotEmpty) {
+      await prefs.setString(_prefApiKey, _defaultApiKey);
+      return _defaultApiKey;
     }
     throw StateError('Gemini API key is not configured. Add it in Scanner Settings.');
   }

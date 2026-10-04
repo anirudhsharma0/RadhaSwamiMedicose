@@ -16,16 +16,11 @@ class MobileLayout extends StatefulWidget {
 class _MobileLayoutState extends State<MobileLayout> {
   int _currentIndex = 0;
 
-  final List<Widget> _screens = const [
-    MobileDashboardScreen(),
-    BillsHistoryScreen(),
-    CustomerLedgerScreen(),
-  ];
-
   final List<String> _titles = const [
     'Store Overview & MIS',
     'Sales Invoices & Receipts',
     'Khata & Supplier Ledger',
+    'Quick Barcode & QR Scanner',
   ];
 
   @override
@@ -88,8 +83,8 @@ class _MobileLayoutState extends State<MobileLayout> {
                           ),
                           Text(
                             _titles[_currentIndex],
-                            style: TextStyle(
-                              color: const Color(0xFFA7F3D0),
+                            style: const TextStyle(
+                              color: Color(0xFFA7F3D0),
                               fontSize: 11,
                               fontWeight: FontWeight.w500,
                             ),
@@ -123,10 +118,9 @@ class _MobileLayoutState extends State<MobileLayout> {
                           icon: const Icon(Icons.qr_code_scanner, color: Colors.white, size: 20),
                           tooltip: 'Scan Medicine QR',
                           onPressed: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (ctx) => const BarcodeScannerScreen()),
-                            );
+                            setState(() {
+                              _currentIndex = 3;
+                            });
                           },
                         ),
                       ),
@@ -138,77 +132,136 @@ class _MobileLayoutState extends State<MobileLayout> {
           ),
         ),
       ),
-      floatingActionButton: Container(
-        decoration: BoxDecoration(
-          gradient: AppColors.emeraldGradient,
-          borderRadius: BorderRadius.circular(30),
-          boxShadow: AppColors.glowShadow,
-        ),
-        child: FloatingActionButton.extended(
-          elevation: 0,
-          highlightElevation: 0,
-          backgroundColor: Colors.transparent,
-          onPressed: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (ctx) => const BarcodeScannerScreen()),
-            );
-          },
-          icon: const Icon(Icons.qr_code_scanner, color: Colors.white, size: 20),
-          label: const Text(
-            'Scan QR / Stock',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-          ),
-        ),
-      ),
       body: SafeArea(
         child: IndexedStack(
           index: _currentIndex,
-          children: _screens,
-        ),
-      ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 16,
-              offset: const Offset(0, -4),
-            ),
+          children: [
+            const MobileDashboardScreen(),
+            const BillsHistoryScreen(),
+            const CustomerLedgerScreen(),
+            _currentIndex == 3
+                ? const BarcodeScannerScreen(isEmbedded: true)
+                : const SizedBox.shrink(),
           ],
         ),
-        child: SafeArea(
-          top: false,
-          child: BottomNavigationBar(
-            currentIndex: _currentIndex,
-            onTap: (index) {
-              setState(() {
-                _currentIndex = index;
-              });
-            },
-            elevation: 0,
-            backgroundColor: Colors.white,
-            selectedItemColor: AppColors.primaryDark,
-            unselectedItemColor: AppColors.textMuted,
-            selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-            unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w500, fontSize: 11),
-            type: BottomNavigationBarType.fixed,
-            items: const [
-              BottomNavigationBarItem(
-                icon: Icon(Icons.grid_view_outlined),
-                activeIcon: Icon(Icons.grid_view_rounded, color: AppColors.primaryDark),
-                label: 'Overview',
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+          child: Container(
+            height: 66,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(36),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.08),
+                  blurRadius: 25,
+                  spreadRadius: 0,
+                  offset: const Offset(0, 10),
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 8,
+                  spreadRadius: 0,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+              border: Border.all(
+                color: Colors.black.withValues(alpha: 0.04),
+                width: 1,
               ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.receipt_long_outlined),
-                activeIcon: Icon(Icons.receipt_long_rounded, color: AppColors.primaryDark),
-                label: 'Invoices',
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                _buildNavItem(
+                  index: 0,
+                  filledIcon: Icons.home_rounded,
+                  outlineIcon: Icons.home_outlined,
+                  label: 'Home',
+                ),
+                _buildNavItem(
+                  index: 1,
+                  filledIcon: Icons.receipt_long_rounded,
+                  outlineIcon: Icons.receipt_long_outlined,
+                  label: 'Invoices',
+                ),
+                _buildNavItem(
+                  index: 2,
+                  filledIcon: Icons.account_balance_wallet_rounded,
+                  outlineIcon: Icons.account_balance_wallet_outlined,
+                  label: 'Khata',
+                ),
+                _buildNavItem(
+                  index: 3,
+                  filledIcon: Icons.qr_code_scanner_rounded,
+                  outlineIcon: Icons.qr_code_scanner_outlined,
+                  label: 'Scan POS',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNavItem({
+    required int index,
+    required IconData filledIcon,
+    required IconData outlineIcon,
+    required String label,
+  }) {
+    final isSelected = _currentIndex == index;
+    const activeColor = Color(0xFF0F172A); // Rich dark slate / black, exact as screenshot
+    const inactiveColor = Color(0xFF94A3B8); // Sleek muted grey
+
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(30),
+          onTap: () {
+            setState(() {
+              _currentIndex = index;
+            });
+          },
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? const Color(0xFF0F172A).withValues(alpha: 0.07)
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Icon(
+                  isSelected ? filledIcon : outlineIcon,
+                  size: 24,
+                  color: isSelected ? activeColor : inactiveColor,
+                ),
               ),
-              BottomNavigationBarItem(
-                icon: Icon(Icons.account_balance_wallet_outlined),
-                activeIcon: Icon(Icons.account_balance_wallet_rounded, color: AppColors.primaryDark),
-                label: 'Khata Ledger',
+              const SizedBox(height: 2),
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 200),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  color: isSelected ? activeColor : inactiveColor,
+                  letterSpacing: isSelected ? -0.1 : 0,
+                ),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ],
           ),

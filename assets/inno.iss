@@ -3,7 +3,7 @@
 ; Non-commercial use only
 
 #define MyAppName "WisdomPharma"
-#define MyAppVersion "5.5"
+#define MyAppVersion "5.8"
 #define MyAppPublisher "Wisdomcoresolutions"
 #define MyAppURL "https://www.Wisdomcoresolutions.store/"
 #define MyAppExeName "medical_store.exe"
@@ -39,7 +39,7 @@ DisableProgramGroupPage=yes
 ; Uncomment the following line to run in non administrative install mode (install for current user only).
 ;PrivilegesRequired=lowest
 OutputDir=C:\Users\Anirudh\Desktop
-OutputBaseFilename=WisdomPharma-setup
+OutputBaseFilename=WisdomPharma-setup-v5.7
 SetupIconFile=F:\Project\Medical\assets\icon\app_icon.ico
 SolidCompression=yes
 WizardStyle=modern dynamic

@@ -5,8 +5,11 @@ import '../../../core/constants/colors.dart';
 import '../../../providers/dashboard_provider.dart';
 import '../../../data/models/customer_model.dart';
 import '../../../data/models/supplier_model.dart';
+import '../../../data/models/party_transaction.dart';
+import '../../../data/models/voucher_model.dart';
+import '../../../data/models/purchase_bill_model.dart';
+import '../../../data/models/bill_model.dart';
 import '../../../data/services/pdf_service.dart';
-import '../../common/widgets/loading_overlay.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
@@ -45,102 +48,140 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
 
   void _collectPayment(BuildContext context, CustomerModel customer, DashboardProvider provider) {
     _paymentController.clear();
+    DateTime selectedDate = DateTime.now();
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        backgroundColor: AppColors.background,
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: AppColors.success.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          backgroundColor: AppColors.background,
+          title: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.success.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.account_balance_wallet, color: AppColors.success),
               ),
-              child: const Icon(Icons.account_balance_wallet, color: AppColors.success),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(customer.name, style: const TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
-                  const Text('Payment Collection', style: TextStyle(color: AppColors.textSecondary, fontSize: 11)),
-                ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(customer.name, style: const TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+                    const Text('Payment Collection', style: TextStyle(color: AppColors.textSecondary, fontSize: 11)),
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.amber.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Pending Khata Balance:', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                    Text(
+                      '₹${provider.getCustomerPendingBalance(customer).toStringAsFixed(2)}',
+                      style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 16),
+                    ),
+                  ],
+                ),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Pending Khata Balance:', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
-                  Text(
-                    '₹${provider.getCustomerPendingBalance(customer).toStringAsFixed(2)}',
-                    style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 16),
+              const SizedBox(height: 12),
+              InkWell(
+                onTap: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: selectedDate,
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime(2035),
+                  );
+                  if (picked != null) {
+                    setDialogState(() => selectedDate = picked);
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey.shade400),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                ],
+                  child: Row(
+                    children: [
+                      const Icon(Icons.calendar_today, size: 16, color: AppColors.primary),
+                      const SizedBox(width: 8),
+                      const Text('Date: ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      Text(DateFormat('dd-MM-yyyy').format(selectedDate), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.primary)),
+                      const Spacer(),
+                      const Text('Change', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ),
               ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _paymentController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                autofocus: true,
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                decoration: InputDecoration(
+                  labelText: 'Amount Received (₹)',
+                  labelStyle: const TextStyle(fontSize: 13),
+                  prefixIcon: const Icon(Icons.currency_rupee, color: AppColors.primaryLight),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+              onPressed: () => Navigator.pop(context),
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _paymentController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              autofocus: true,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              decoration: InputDecoration(
-                labelText: 'Amount Received (₹)',
-                labelStyle: const TextStyle(fontSize: 13),
-                prefixIcon: const Icon(Icons.currency_rupee, color: AppColors.primaryLight),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ElevatedButton.icon(
+              icon: const Icon(Icons.check_circle_outline, size: 16),
+              label: const Text('Record Received Cash'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.success,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               ),
+              onPressed: () async {
+                final amount = double.tryParse(_paymentController.text) ?? 0.0;
+                if (amount <= 0) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Please enter a valid payment amount')),
+                  );
+                  return;
+                }
+
+                Navigator.pop(context);
+                final recorded = await provider.collectCustomerPayment(
+                  customer.id ?? customer.name,
+                  amount,
+                  paymentDate: selectedDate,
+                );
+                if (!recorded && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Payment save nahi hui. Internet aur customer sync check karein.')),
+                  );
+                }
+              },
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
-            onPressed: () => Navigator.pop(context),
-          ),
-          ElevatedButton.icon(
-            icon: const Icon(Icons.check_circle_outline, size: 16),
-            label: const Text('Record Received Cash'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.success,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            ),
-            onPressed: () async {
-              final amount = double.tryParse(_paymentController.text) ?? 0.0;
-              if (amount <= 0) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Please enter a valid payment amount')),
-                );
-                return;
-              }
-
-              Navigator.pop(context);
-              final recorded = await provider.collectCustomerPayment(customer.id ?? customer.name, amount);
-              if (!recorded && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Payment save nahi hui. Internet aur customer sync check karein.')),
-                );
-              }
-            },
-          ),
-        ],
       ),
     );
   }
@@ -468,6 +509,7 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
     final refController = TextEditingController();
     final remarksController = TextEditingController();
     String selectedMode = 'Cash';
+    DateTime selectedDate = DateTime.now();
     bool printReceipt = false;
 
     showDialog(
@@ -519,7 +561,43 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
+
+                    const Text('Payment Date', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                    const SizedBox(height: 6),
+                    InkWell(
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: selectedDate,
+                          firstDate: DateTime(2020),
+                          lastDate: DateTime(2035),
+                        );
+                        if (picked != null) {
+                          setDialogState(() => selectedDate = picked);
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: Colors.grey.shade400),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.calendar_today, size: 16, color: AppColors.primary),
+                            const SizedBox(width: 8),
+                            Text(
+                              DateFormat('dd-MM-yyyy').format(selectedDate),
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                            ),
+                            const Spacer(),
+                            const Text('Change', style: TextStyle(fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
 
                     const Text('Payment Amount (₹)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                     const SizedBox(height: 6),
@@ -611,7 +689,6 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                     // Close dialog immediately for instant UI feedback
                     Navigator.pop(ctx);
 
-                    AppLoadingOverlay.show(context, message: 'Processing Supplier Payment...');
                     try {
                       final voucher = await provider.paySupplier(
                         targetId,
@@ -619,11 +696,19 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                         paymentMode: selectedMode,
                         referenceNumber: refNo,
                         remarks: remarks,
+                        paymentDate: selectedDate,
                       );
 
                       if (voucher == null && context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(content: Text('Payment save nahi hui. Internet aur supplier sync check karein.')),
+                        );
+                      } else if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            backgroundColor: AppColors.success,
+                            content: Text('✓ Payment of ₹${amt.toStringAsFixed(2)} recorded for ${supplier.name}'),
+                          ),
                         );
                       }
 
@@ -648,10 +733,8 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                           name: 'Payment_Receipt_${supplier.name}_${voucher.voucherNumber}',
                         );
                       }
-                    } finally {
-                      if (context.mounted) {
-                        AppLoadingOverlay.hide(context);
-                      }
+                    } catch (e) {
+                      debugPrint('Error paying supplier: $e');
                     }
                   },
                   icon: const Icon(Icons.print, size: 16),
@@ -803,6 +886,118 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
     );
   }
 
+  void _confirmDeleteMobileTransaction(
+    BuildContext context,
+    PartyTransaction transaction,
+    String partyName,
+    bool isSupplier,
+    DashboardProvider provider,
+  ) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Row(
+          children: const [
+            Icon(Icons.warning_amber_rounded, color: Colors.red, size: 24),
+            SizedBox(width: 10),
+            Text('Delete Entry?', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Delete this ${transaction.type} transaction for $partyName?'),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.red.withValues(alpha: 0.2)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Type: ${transaction.type}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                  const SizedBox(height: 4),
+                  Text('Ref: ${transaction.refNumber}', style: const TextStyle(fontSize: 12)),
+                  const SizedBox(height: 4),
+                  Text('Amount: ₹${transaction.totalAmount.toStringAsFixed(2)}',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.red)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              '✓ Deleting this entry will automatically recalculate the ledger balance.',
+              style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final obj = transaction.rawObject;
+              if (obj is VoucherModel) {
+                await provider.deleteVoucher(obj);
+              } else if (obj is PurchaseBillModel) {
+                await provider.deletePurchaseBill(obj);
+              } else if (obj is BillModel) {
+                await provider.deleteBill(obj);
+              } else if (obj is CustomerPaymentModel) {
+                await provider.deleteCustomerPayment(obj);
+              }
+
+              if (isSupplier) {
+                await provider.recalculateSupplierBalance(partyName);
+              } else {
+                await provider.recalculateCustomerBalance(partyName);
+              }
+
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    backgroundColor: Colors.red,
+                    content: Text('✓ Transaction deleted & balance recalculated.'),
+                  ),
+                );
+              }
+            },
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatSupplierRemarks(String? rawRemarks) {
+    if (rawRemarks == null || rawRemarks.trim().isEmpty) return '';
+    final trimmed = rawRemarks.trim();
+    if (trimmed.startsWith('Purchase Invoice') || trimmed.contains('•') || trimmed.contains('items):')) {
+      final firstLine = trimmed.split('\n').first.trim();
+      final itemsMatch = RegExp(r'(\d+)\s*items?').firstMatch(firstLine);
+      if (itemsMatch != null) {
+        return 'Stock Purchase (${itemsMatch.group(1)} items)';
+      }
+      final cleanFirst = firstLine.replaceAll(':', '').trim();
+      return cleanFirst.isNotEmpty ? cleanFirst : 'Stock Bill Added';
+    }
+    return trimmed;
+  }
+
   void _showSupplierLedgerDialog(BuildContext context, SupplierModel supplier, DashboardProvider provider) {
     showModalBottomSheet(
       context: context,
@@ -812,17 +1007,13 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
         return Consumer<DashboardProvider>(
           builder: (context, provider, child) {
             final latestSup = provider.suppliers.firstWhere(
-              (s) => s.id == supplier.id || s.name.toLowerCase() == supplier.name.toLowerCase(),
+              (s) => (supplier.id != null && supplier.id!.isNotEmpty && s.id == supplier.id) ||
+                     (supplier.contact.isNotEmpty && s.contact.trim() == supplier.contact.trim()) ||
+                     s.name.trim().toLowerCase() == supplier.name.trim().toLowerCase(),
               orElse: () => supplier,
             );
             final supplierDue = provider.getSupplierPendingDue(latestSup);
-
-            final supplierVouchers = provider.vouchers.where((v) =>
-              (v.partyName.trim().toLowerCase() == latestSup.name.trim().toLowerCase()) ||
-              (latestSup.contact.isNotEmpty && v.partyPhone == latestSup.contact)
-            ).toList();
-
-            supplierVouchers.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+            final supplierTransactions = provider.getSupplierTransactions(latestSup);
 
             return Container(
               height: MediaQuery.of(context).size.height * 0.85,
@@ -887,17 +1078,23 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // Summary Card
+                          // Summary Card (High Contrast & Clear Typography)
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                             decoration: BoxDecoration(
-                              gradient: supplierDue > 0
-                                  ? LinearGradient(colors: [Colors.blue.shade900.withValues(alpha: 0.3), Colors.blue.shade800.withValues(alpha: 0.1)])
-                                  : LinearGradient(colors: [Colors.green.shade900.withValues(alpha: 0.3), Colors.green.shade800.withValues(alpha: 0.1)]),
+                              color: supplierDue > 0 ? const Color(0xFFEFF6FF) : const Color(0xFFF0FDF4),
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                color: supplierDue > 0 ? Colors.blue.shade400 : AppColors.success.withValues(alpha: 0.4),
+                                color: supplierDue > 0 ? const Color(0xFFBFDBFE) : const Color(0xFFBBF7D0),
+                                width: 1.2,
                               ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.02),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                             ),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -905,14 +1102,23 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
+                                    Text(
                                       'TOTAL PENDING AGENCY DUE',
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: Colors.white70),
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.6,
+                                        color: supplierDue > 0 ? const Color(0xFF1E40AF) : const Color(0xFF166534),
+                                      ),
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      supplierDue > 0 ? 'Payable to Supplier' : 'No Outstanding Balance',
-                                      style: TextStyle(fontSize: 11, color: supplierDue > 0 ? Colors.blue.shade200 : Colors.green.shade200),
+                                      supplierDue > 0 ? 'Payable to Supplier' : 'Settled (No Balance Due)',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                        color: supplierDue > 0 ? const Color(0xFF2563EB) : const Color(0xFF15803D),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -921,7 +1127,7 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                                   style: TextStyle(
                                     fontSize: 22,
                                     fontWeight: FontWeight.w900,
-                                    color: supplierDue > 0 ? Colors.blue.shade300 : AppColors.success,
+                                    color: supplierDue > 0 ? const Color(0xFF1D4ED8) : const Color(0xFF15803D),
                                   ),
                                 ),
                               ],
@@ -935,94 +1141,205 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                                 'Agency Voucher History',
                                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
                               ),
-                              Text('${supplierVouchers.length} Vouchers', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Text(
+                                  '${supplierTransactions.length} Entries',
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                                ),
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
 
                           // Vouchers List
                           Expanded(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: AppColors.surface,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: AppColors.border),
-                              ),
-                              child: supplierVouchers.isEmpty
-                                  ? const Center(
-                                      child: Text('No transaction vouchers logged for this agency.', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                                    )
-                                  : ListView.separated(
-                                      padding: const EdgeInsets.all(12),
-                                      itemCount: supplierVouchers.length,
-                                      separatorBuilder: (_, _) => const Divider(color: AppColors.border, height: 1),
-                                      itemBuilder: (context, idx) {
-                                        final v = supplierVouchers[idx];
-                                        final isPurchase = v.type == 'PURCHASE';
-                                        final formattedDate = DateFormat('dd MMM yyyy, hh:mm a').format(v.createdAt);
-
-                                        return Padding(
-                                          padding: const EdgeInsets.symmetric(vertical: 8.0),
-                                          child: Row(
-                                            children: [
-                                              Container(
-                                                padding: const EdgeInsets.all(8),
-                                                decoration: BoxDecoration(
-                                                  color: isPurchase
-                                                      ? Colors.green.withValues(alpha: 0.15)
-                                                      : Colors.orange.withValues(alpha: 0.15),
-                                                  shape: BoxShape.circle,
-                                                ),
-                                                child: Icon(
-                                                  isPurchase ? Icons.add_shopping_cart : Icons.call_made,
-                                                  color: isPurchase ? Colors.green : Colors.orange,
-                                                  size: 18,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 12),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                                  children: [
-                                                    Text(
-                                                      isPurchase ? 'PURCHASE BILL (${v.voucherNumber})' : 'PAYMENT OUT (${v.paymentMode})',
-                                                      style: TextStyle(
-                                                        fontWeight: FontWeight.bold,
-                                                        fontSize: 13,
-                                                        color: isPurchase ? Colors.green.shade800 : Colors.orange.shade800,
-                                                      ),
-                                                    ),
-                                                    const SizedBox(height: 2),
-                                                    Text(
-                                                      v.remarks.isNotEmpty ? v.remarks : formattedDate,
-                                                      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              Column(
-                                                crossAxisAlignment: CrossAxisAlignment.end,
-                                                children: [
-                                                  Text(
-                                                    '${isPurchase ? '+' : '-'} ₹${v.amount.toStringAsFixed(2)}',
-                                                    style: TextStyle(
-                                                      fontWeight: FontWeight.bold,
-                                                      fontSize: 14,
-                                                      color: isPurchase ? Colors.green.shade700 : Colors.orange.shade800,
-                                                    ),
-                                                  ),
-                                                  Text(
-                                                    formattedDate,
-                                                    style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
-                                                  ),
-                                                ],
-                                              ),
-                                            ],
-                                          ),
-                                        );
-                                      },
+                            child: supplierTransactions.isEmpty
+                                ? Container(
+                                    decoration: BoxDecoration(
+                                      color: AppColors.surface,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(color: AppColors.border),
                                     ),
-                            ),
+                                    child: const Center(
+                                      child: Text(
+                                        'No transaction vouchers logged for this agency.',
+                                        style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                                      ),
+                                    ),
+                                  )
+                                : ListView.separated(
+                                    padding: const EdgeInsets.symmetric(vertical: 2),
+                                    itemCount: supplierTransactions.length,
+                                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                                    itemBuilder: (context, idx) {
+                                      final tx = supplierTransactions[idx];
+                                      final isPurchase = tx.type == 'Purchase';
+                                      final isPaymentIn = tx.type == 'Payment-In';
+                                      final formattedDate = DateFormat('dd MMM yyyy, hh:mm a').format(tx.date);
+
+                                      Color iconBgColor = const Color(0xFFFEF3C7);
+                                      Color iconColor = const Color(0xFFD97706);
+                                      IconData iconData = Icons.call_made_rounded;
+                                      Color badgeBgColor = const Color(0xFFFEF3C7);
+                                      Color badgeTextColor = const Color(0xFFB45309);
+                                      Color textAmountColor = const Color(0xFFD97706);
+                                      String prefix = '- ';
+                                      String badgeText = 'PAYMENT OUT';
+
+                                      if (isPurchase) {
+                                        iconBgColor = const Color(0xFFDBEAFE);
+                                        iconColor = const Color(0xFF2563EB);
+                                        iconData = Icons.shopping_bag_outlined;
+                                        badgeBgColor = const Color(0xFFDBEAFE);
+                                        badgeTextColor = const Color(0xFF1D4ED8);
+                                        textAmountColor = const Color(0xFF1E40AF);
+                                        prefix = '+ ';
+                                        badgeText = 'PURCHASE';
+                                      } else if (isPaymentIn) {
+                                        iconBgColor = const Color(0xFFCCFBF1);
+                                        iconColor = const Color(0xFF0F766E);
+                                        iconData = Icons.call_received_rounded;
+                                        badgeBgColor = const Color(0xFFCCFBF1);
+                                        badgeTextColor = const Color(0xFF0F766E);
+                                        textAmountColor = const Color(0xFF0F766E);
+                                        prefix = '- ';
+                                        badgeText = 'REFUND';
+                                      }
+
+                                      final cleanRemark = _formatSupplierRemarks(tx.remarks);
+
+                                      return Container(
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(12),
+                                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withValues(alpha: 0.02),
+                                              blurRadius: 4,
+                                              offset: const Offset(0, 1),
+                                            ),
+                                          ],
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            // Top Row: Icon, Badge, Ref, Amount
+                                            Row(
+                                              children: [
+                                                Container(
+                                                  padding: const EdgeInsets.all(6),
+                                                  decoration: BoxDecoration(
+                                                    color: iconBgColor,
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                  child: Icon(iconData, size: 14, color: iconColor),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                                  decoration: BoxDecoration(
+                                                    color: badgeBgColor,
+                                                    borderRadius: BorderRadius.circular(6),
+                                                  ),
+                                                  child: Text(
+                                                    badgeText,
+                                                    style: TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: badgeTextColor,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Expanded(
+                                                  child: Text(
+                                                    'Ref: ${tx.refNumber}',
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: Color(0xFF334155),
+                                                    ),
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Text(
+                                                  '$prefix₹${tx.totalAmount.toStringAsFixed(2)}',
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.w800,
+                                                    fontSize: 15,
+                                                    color: textAmountColor,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 8),
+                                            // Bottom Row: Remarks, Date, Delete button
+                                            Row(
+                                              children: [
+                                                const SizedBox(width: 28),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      if (cleanRemark.isNotEmpty) ...[
+                                                        Text(
+                                                          cleanRemark,
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow.ellipsis,
+                                                          style: const TextStyle(
+                                                            fontSize: 11,
+                                                            color: Color(0xFF64748B),
+                                                            fontWeight: FontWeight.w400,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(height: 2),
+                                                      ],
+                                                      Row(
+                                                        children: [
+                                                          const Icon(Icons.access_time, size: 11, color: Color(0xFF94A3B8)),
+                                                          const SizedBox(width: 4),
+                                                          Text(
+                                                            formattedDate,
+                                                            style: const TextStyle(
+                                                              fontSize: 10.5,
+                                                              color: Color(0xFF94A3B8),
+                                                              fontWeight: FontWeight.w500,
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                IconButton(
+                                                  icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
+                                                  tooltip: 'Delete Entry',
+                                                  padding: EdgeInsets.zero,
+                                                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                                  onPressed: () => _confirmDeleteMobileTransaction(
+                                                    context,
+                                                    tx,
+                                                    latestSup.name,
+                                                    true,
+                                                    provider,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
                           ),
                         ],
                       ),
@@ -1097,75 +1414,23 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
         return Consumer<DashboardProvider>(
           builder: (context, provider, child) {
             final latestCust = provider.customers.firstWhere(
-              (c) => (customer.phone.trim().isNotEmpty && c.phone.trim() == customer.phone.trim()) || c.name.trim().toLowerCase() == customer.name.trim().toLowerCase(),
+              (c) => (customer.id != null && customer.id!.isNotEmpty && c.id == customer.id) ||
+                     (customer.phone.trim().isNotEmpty && c.phone.trim() == customer.phone.trim()) ||
+                     c.name.trim().toLowerCase() == customer.name.trim().toLowerCase(),
               orElse: () => customer,
             );
 
-            final targetName = latestCust.name.trim().toLowerCase();
-            final targetPhone = latestCust.phone.trim();
-
-            final customerBills = provider.bills.where((b) {
-              final bName = b.customerName.trim().toLowerCase();
-              final bPhone = b.customerPhone.trim();
-              return (targetPhone.isNotEmpty && bPhone == targetPhone) ||
-                     (bName.isNotEmpty && (bName == targetName || bName.replaceAll(RegExp(r'\s+'), ' ') == targetName.replaceAll(RegExp(r'\s+'), ' ')));
+            final customerTransactions = provider.getCustomerTransactions(latestCust);
+            final List<Map<String, dynamic>> txs = customerTransactions.map((tx) => {
+              'type': tx.type == 'Sale' ? 'BILL' : 'PAYMENT',
+              'ref': tx.refNumber,
+              'amount': tx.totalAmount,
+              'date': tx.date,
+              'details': tx.remarks?.isNotEmpty == true
+                  ? tx.remarks!
+                  : (tx.type == 'Sale' ? 'Sales Bill' : 'Cash/UPI Payment Received'),
+              'partyTx': tx,
             }).toList();
-
-            final customerPayments = provider.customerPayments.where((p) {
-              final pName = p.customerName.trim().toLowerCase();
-              final pPhone = p.customerPhone.trim();
-              return (latestCust.id != null && p.customerId == latestCust.id) ||
-                     (targetPhone.isNotEmpty && pPhone == targetPhone) ||
-                     (pName.isNotEmpty && (pName == targetName || pName.replaceAll(RegExp(r'\s+'), ' ') == targetName.replaceAll(RegExp(r'\s+'), ' ')));
-            }).toList();
-
-            final customerVouchers = provider.vouchers.where((v) {
-              final vName = v.partyName.trim().toLowerCase();
-              final vPhone = v.partyPhone.trim();
-              return v.type == 'SALE' &&
-                     ((targetPhone.isNotEmpty && vPhone == targetPhone) ||
-                      (vName.isNotEmpty && (vName == targetName || vName.replaceAll(RegExp(r'\s+'), ' ') == targetName.replaceAll(RegExp(r'\s+'), ' '))));
-            }).toList();
-
-            List<Map<String, dynamic>> txs = [];
-            final Set<String> processedRefs = {};
-
-            for (var bill in customerBills) {
-              processedRefs.add(bill.billNumber);
-              txs.add({
-                'type': 'BILL',
-                'ref': bill.billNumber,
-                'amount': bill.netAmount,
-                'date': bill.createdAt,
-                'details': bill.items.map((e) => e.quantity == 1 && e.medicineName != 'Manual Udhar / Credit Entry' ? e.medicineName : '${e.medicineName} (${e.quantity})').join(', '),
-              });
-            }
-
-            for (var v in customerVouchers) {
-              final refKey = v.referenceNumber.isNotEmpty ? v.referenceNumber : v.voucherNumber;
-              if (!processedRefs.contains(v.voucherNumber) && !processedRefs.contains(refKey)) {
-                processedRefs.add(v.voucherNumber);
-                processedRefs.add(refKey);
-                txs.add({
-                  'type': 'BILL',
-                  'ref': v.voucherNumber,
-                  'amount': v.amount,
-                  'date': v.createdAt,
-                  'details': v.remarks.isNotEmpty ? v.remarks : 'Manual Udhar / Credit Sale',
-                });
-              }
-            }
-
-            for (var pay in customerPayments) {
-              txs.add({
-                'type': 'PAYMENT',
-                'ref': 'PAY-${pay.createdAt.millisecondsSinceEpoch.toString().substring(8)}',
-                'amount': pay.amountPaid,
-                'date': pay.createdAt,
-                'details': 'Cash/UPI Payment Received',
-              });
-            }
-            txs.sort((a, b) => (b['date'] as DateTime).compareTo(a['date'] as DateTime));
 
             return Container(
               height: MediaQuery.of(context).size.height * 0.85,
@@ -1243,7 +1508,7 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          // Outstanding Summary Card
+                          // Outstanding Summary Card (High Contrast & Clear Typography)
                           Builder(
                             builder: (context) {
                               final currentBal = provider.getCustomerPendingBalance(latestCust);
@@ -1251,13 +1516,19 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                               return Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                                 decoration: BoxDecoration(
-                                  gradient: isPending
-                                      ? LinearGradient(colors: [Colors.red.shade900.withValues(alpha: 0.3), Colors.red.shade800.withValues(alpha: 0.1)])
-                                      : LinearGradient(colors: [Colors.green.shade900.withValues(alpha: 0.3), Colors.green.shade800.withValues(alpha: 0.1)]),
+                                  color: isPending ? const Color(0xFFFEF2F2) : const Color(0xFFF0FDF4),
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
-                                    color: isPending ? Colors.redAccent.withValues(alpha: 0.4) : AppColors.success.withValues(alpha: 0.4),
+                                    color: isPending ? const Color(0xFFFECACA) : const Color(0xFFBBF7D0),
+                                    width: 1.2,
                                   ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.02),
+                                      blurRadius: 6,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ],
                                 ),
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1265,14 +1536,23 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                                     Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        const Text(
+                                        Text(
                                           'CURRENT KHATA BALANCE',
-                                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.8, color: Colors.white70),
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w700,
+                                            letterSpacing: 0.6,
+                                            color: isPending ? const Color(0xFF991B1B) : const Color(0xFF166534),
+                                          ),
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
                                           isPending ? 'Payment Pending (Udhaar)' : 'Settled (No Balance Due)',
-                                          style: TextStyle(fontSize: 11, color: isPending ? Colors.red.shade200 : Colors.green.shade200),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w500,
+                                            color: isPending ? const Color(0xFFDC2626) : const Color(0xFF15803D),
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -1281,7 +1561,7 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                                       style: TextStyle(
                                         fontSize: 22,
                                         fontWeight: FontWeight.w900,
-                                        color: isPending ? Colors.redAccent : AppColors.success,
+                                        color: isPending ? const Color(0xFFDC2626) : const Color(0xFF15803D),
                                       ),
                                     ),
                                   ],
@@ -1297,109 +1577,182 @@ class _CustomerLedgerScreenState extends State<CustomerLedgerScreen> {
                                 'Ledger Timeline History',
                                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
                               ),
-                              Text('${txs.length} Entries', style: const TextStyle(fontSize: 11, color: AppColors.textSecondary)),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Text(
+                                  '${txs.length} Entries',
+                                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
+                                ),
+                              ),
                             ],
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
 
                           // Timeline List
                           Expanded(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: AppColors.surface,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: AppColors.border),
-                              ),
-                              child: txs.isEmpty
-                                  ? const Center(
-                                      child: Text('No transaction history logged for this client.', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                                    )
-                                  : ListView.separated(
-                                      padding: const EdgeInsets.all(12),
-                                      itemCount: txs.length,
-                                      separatorBuilder: (_, _) => const Divider(color: AppColors.border, height: 1),
-                                      itemBuilder: (context, idx) {
-                                        final tx = txs[idx];
-                                        final isBill = tx['type'] == 'BILL';
-                                        final formattedDate = DateFormat('dd MMM yyyy, hh:mm a').format(tx['date'] as DateTime);
+                            child: txs.isEmpty
+                                ? Container(
+                                    decoration: BoxDecoration(
+                                      color: AppColors.surface,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(color: AppColors.border),
+                                    ),
+                                    child: const Center(
+                                      child: Text(
+                                        'No transaction history logged for this client.',
+                                        style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                                      ),
+                                    ),
+                                  )
+                                : ListView.separated(
+                                    padding: const EdgeInsets.symmetric(vertical: 2),
+                                    itemCount: txs.length,
+                                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                                    itemBuilder: (context, idx) {
+                                      final tx = txs[idx];
+                                      final isBill = tx['type'] == 'BILL';
+                                      final formattedDate = DateFormat('dd MMM yyyy, hh:mm a').format(tx['date'] as DateTime);
 
-                                        return Padding(
-                                          padding: const EdgeInsets.symmetric(vertical: 8.0),
-                                          child: Row(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Container(
-                                                padding: const EdgeInsets.all(8),
-                                                decoration: BoxDecoration(
-                                                  color: isBill ? Colors.red.withValues(alpha: 0.12) : AppColors.success.withValues(alpha: 0.12),
-                                                  shape: BoxShape.circle,
+                                      final iconBgColor = isBill ? const Color(0xFFFEE2E2) : const Color(0xFFDCFCE7);
+                                      final iconColor = isBill ? const Color(0xFFDC2626) : const Color(0xFF16A34A);
+                                      final iconData = isBill ? Icons.shopping_cart_outlined : Icons.call_received_rounded;
+                                      final badgeBgColor = isBill ? const Color(0xFFFEE2E2) : const Color(0xFFDCFCE7);
+                                      final badgeTextColor = isBill ? const Color(0xFFB91C1C) : const Color(0xFF15803D);
+                                      final amountColor = isBill ? const Color(0xFFDC2626) : const Color(0xFF16A34A);
+                                      final prefix = isBill ? '+ ' : '- ';
+                                      final badgeText = isBill ? 'SALE BILL' : 'PAYMENT IN';
+
+                                      return Container(
+                                        padding: const EdgeInsets.all(12),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white,
+                                          borderRadius: BorderRadius.circular(12),
+                                          border: Border.all(color: const Color(0xFFE2E8F0)),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: Colors.black.withValues(alpha: 0.02),
+                                              blurRadius: 4,
+                                              offset: const Offset(0, 1),
+                                            ),
+                                          ],
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            // Top Row: Icon, Badge, Ref, Amount
+                                            Row(
+                                              children: [
+                                                Container(
+                                                  padding: const EdgeInsets.all(6),
+                                                  decoration: BoxDecoration(
+                                                    color: iconBgColor,
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                  child: Icon(iconData, size: 14, color: iconColor),
                                                 ),
-                                                child: Icon(
-                                                  isBill ? Icons.arrow_upward : Icons.arrow_downward,
-                                                  size: 14,
-                                                  color: isBill ? Colors.redAccent : AppColors.success,
+                                                const SizedBox(width: 8),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                                                  decoration: BoxDecoration(
+                                                    color: badgeBgColor,
+                                                    borderRadius: BorderRadius.circular(6),
+                                                  ),
+                                                  child: Text(
+                                                    badgeText,
+                                                    style: TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.w700,
+                                                      color: badgeTextColor,
+                                                    ),
+                                                  ),
                                                 ),
-                                              ),
-                                              const SizedBox(width: 12),
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                                  children: [
-                                                    Row(
-                                                      children: [
-                                                        Container(
-                                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                          decoration: BoxDecoration(
-                                                            color: isBill ? Colors.red.withValues(alpha: 0.15) : AppColors.success.withValues(alpha: 0.15),
-                                                            borderRadius: BorderRadius.circular(6),
+                                                const SizedBox(width: 6),
+                                                Expanded(
+                                                  child: Text(
+                                                    'Ref: ${tx['ref']}',
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: Color(0xFF334155),
+                                                    ),
+                                                    overflow: TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Text(
+                                                  '$prefix₹${(tx['amount'] as double).toStringAsFixed(2)}',
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.w800,
+                                                    fontSize: 15,
+                                                    color: amountColor,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 8),
+                                            // Bottom Row: Details, Date, Delete button
+                                            Row(
+                                              children: [
+                                                const SizedBox(width: 28),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      if (tx['details'] != null && (tx['details'] as String).isNotEmpty) ...[
+                                                        Text(
+                                                          tx['details'] as String,
+                                                          maxLines: 1,
+                                                          overflow: TextOverflow.ellipsis,
+                                                          style: const TextStyle(
+                                                            fontSize: 11,
+                                                            color: Color(0xFF64748B),
+                                                            fontWeight: FontWeight.w400,
                                                           ),
-                                                          child: Text(
-                                                            isBill ? 'SALE BILL' : 'PAYMENT IN',
-                                                            style: TextStyle(
-                                                              fontSize: 9,
-                                                              fontWeight: FontWeight.bold,
-                                                              color: isBill ? Colors.redAccent : AppColors.success,
+                                                        ),
+                                                        const SizedBox(height: 2),
+                                                      ],
+                                                      Row(
+                                                        children: [
+                                                          const Icon(Icons.access_time, size: 11, color: Color(0xFF94A3B8)),
+                                                          const SizedBox(width: 4),
+                                                          Text(
+                                                            formattedDate,
+                                                            style: const TextStyle(
+                                                              fontSize: 10.5,
+                                                              color: Color(0xFF94A3B8),
+                                                              fontWeight: FontWeight.w500,
                                                             ),
                                                           ),
-                                                        ),
-                                                        const SizedBox(width: 8),
-                                                        Text(
-                                                          'Ref: ${tx['ref']}',
-                                                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: AppColors.textPrimary),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                    const SizedBox(height: 4),
-                                                    Text(
-                                                      tx['details'],
-                                                      style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                                                      maxLines: 2,
-                                                      overflow: TextOverflow.ellipsis,
-                                                    ),
-                                                    const SizedBox(height: 3),
-                                                    Text(
-                                                      formattedDate,
-                                                      style: const TextStyle(fontSize: 10, color: AppColors.textMuted),
-                                                    ),
-
-                                                  ],
+                                                        ],
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Text(
-                                                '${isBill ? "+" : "-"} ₹${(tx['amount'] as double).toStringAsFixed(2)}',
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  fontSize: 14,
-                                                  color: isBill ? Colors.redAccent : AppColors.success,
+                                                IconButton(
+                                                  icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
+                                                  tooltip: 'Delete Entry',
+                                                  padding: EdgeInsets.zero,
+                                                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                                  onPressed: () => _confirmDeleteMobileTransaction(
+                                                    context,
+                                                    tx['partyTx'] as PartyTransaction,
+                                                    latestCust.name,
+                                                    false,
+                                                    provider,
+                                                  ),
                                                 ),
-                                              ),
-                                            ],
-                                          ),
-                                        );
-                                      },
-                                    ),
-                            ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
                           ),
                         ],
                       ),

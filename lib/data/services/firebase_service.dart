@@ -96,7 +96,8 @@ class FirebaseService {
 
     // Deduct stock for items in the bill using batch matching & transactions
     for (var item in bill.items) {
-      if (item.batchNumber.trim() == 'MANUAL') continue;
+      final cleanB = item.batchNumber.trim().toUpperCase();
+      if (cleanB.isEmpty || cleanB == 'MANUAL' || cleanB == 'N/A' || cleanB == 'NA' || cleanB == 'NONE') continue;
       final stockSuccess = await _deductInventoryStock(item.medicineName, item.batchNumber, item.quantity);
       if (!stockSuccess) {
         warnings.add('Stock deduction for "${item.medicineName}" (Batch: ${item.batchNumber}) could not be completed.');
@@ -111,7 +112,8 @@ class FirebaseService {
   }
 
   Future<bool> _validateExactStock(String name, String batchNumber, int quantity) async {
-    if (batchNumber.trim().isEmpty || batchNumber.trim() == 'MANUAL') return true;
+    final cleanB = batchNumber.trim().toUpperCase();
+    if (cleanB.isEmpty || cleanB == 'MANUAL' || cleanB == 'N/A' || cleanB == 'NA' || cleanB == 'NONE') return true;
     final snap = await _inventoryRef
         .where('medicineName', isEqualTo: name.trim())
         .where('batchNumber', isEqualTo: batchNumber.trim())
@@ -358,6 +360,17 @@ class FirebaseService {
             await vDoc.reference.delete();
           }
         }
+
+        final billsSnap = await _billsRef.get();
+        for (var bDoc in billsSnap.docs) {
+          final bData = bDoc.data() as Map<String, dynamic>;
+          final bName = (bData['customerName'] ?? '').toString().trim().toLowerCase();
+          final bPhone = (bData['customerPhone'] ?? '').toString().trim();
+          if ((custName.isNotEmpty && bName == custName.toLowerCase()) ||
+              (custPhone.isNotEmpty && bPhone == custPhone)) {
+            await bDoc.reference.delete();
+          }
+        }
       }
     } catch (e) {
       debugPrint('Error in deleteCustomer: $e');
@@ -434,6 +447,17 @@ class FirebaseService {
             await vDoc.reference.delete();
           }
         }
+
+        final pbSnap = await _purchaseBillsRef.get();
+        for (var pbDoc in pbSnap.docs) {
+          final pbData = pbDoc.data() as Map<String, dynamic>;
+          final pbName = (pbData['supplierName'] ?? '').toString().trim().toLowerCase();
+          final pbPhone = (pbData['supplierPhone'] ?? '').toString().trim();
+          if ((supName.isNotEmpty && pbName == supName.toLowerCase()) ||
+              (supPhone.isNotEmpty && pbPhone == supPhone)) {
+            await pbDoc.reference.delete();
+          }
+        }
       }
     } catch (e) {
       debugPrint('Error in deleteSupplier: $e');
@@ -445,6 +469,7 @@ class FirebaseService {
   Future<DocumentReference?> _findCustomerDocRef(String identifier) async {
     final clean = identifier.trim();
     if (clean.isEmpty) return null;
+    final cleanWithoutPrefix = clean.startsWith('cust_') ? clean.substring(5).trim() : clean;
 
     try {
       final directRef = _customersRef.doc(clean);
@@ -452,16 +477,53 @@ class FirebaseService {
       if (directSnap.exists) return directRef;
     } catch (_) {}
 
+    if (cleanWithoutPrefix.isNotEmpty && cleanWithoutPrefix != clean) {
+      try {
+        final directRef2 = _customersRef.doc(cleanWithoutPrefix);
+        final directSnap2 = await directRef2.get();
+        if (directSnap2.exists) return directRef2;
+      } catch (_) {}
+    }
+
     try {
       final normalized = clean.replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+      final normalizedWithoutPrefix = cleanWithoutPrefix.replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+
       final q1 = await _customersRef.where('searchName', isEqualTo: normalized).limit(1).get();
       if (q1.docs.isNotEmpty) return q1.docs.first.reference;
+
+      if (normalizedWithoutPrefix.isNotEmpty && normalizedWithoutPrefix != normalized) {
+        final q1b = await _customersRef.where('searchName', isEqualTo: normalizedWithoutPrefix).limit(1).get();
+        if (q1b.docs.isNotEmpty) return q1b.docs.first.reference;
+      }
 
       final q2 = await _customersRef.where('name', isEqualTo: clean).limit(1).get();
       if (q2.docs.isNotEmpty) return q2.docs.first.reference;
 
+      if (cleanWithoutPrefix.isNotEmpty && cleanWithoutPrefix != clean) {
+        final q2b = await _customersRef.where('name', isEqualTo: cleanWithoutPrefix).limit(1).get();
+        if (q2b.docs.isNotEmpty) return q2b.docs.first.reference;
+      }
+
       final q3 = await _customersRef.where('phone', isEqualTo: clean).limit(1).get();
       if (q3.docs.isNotEmpty) return q3.docs.first.reference;
+
+      if (cleanWithoutPrefix.isNotEmpty && cleanWithoutPrefix != clean) {
+        final q3b = await _customersRef.where('phone', isEqualTo: cleanWithoutPrefix).limit(1).get();
+        if (q3b.docs.isNotEmpty) return q3b.docs.first.reference;
+      }
+
+      final querySnap = await _customersRef.get();
+      for (var doc in querySnap.docs) {
+        final data = doc.data() as Map<String, dynamic>;
+        final dName = (data['name'] ?? '').toString().trim().toLowerCase();
+        final dPhone = (data['phone'] ?? '').toString().trim();
+        if (dName == normalized || dName == normalizedWithoutPrefix ||
+            dName == clean.toLowerCase() || dName == cleanWithoutPrefix.toLowerCase() ||
+            (dPhone.isNotEmpty && (dPhone == clean || dPhone == cleanWithoutPrefix))) {
+          return doc.reference;
+        }
+      }
     } catch (e) {
       debugPrint('Error finding customer doc ref for $identifier: $e');
     }
@@ -472,6 +534,7 @@ class FirebaseService {
   Future<DocumentReference?> _findSupplierDocRef(String identifier) async {
     final clean = identifier.trim();
     if (clean.isEmpty) return null;
+    final cleanWithoutPrefix = clean.startsWith('sup_') ? clean.substring(4).trim() : clean;
 
     try {
       final directRef = _suppliersRef.doc(clean);
@@ -479,14 +542,30 @@ class FirebaseService {
       if (directSnap.exists) return directRef;
     } catch (_) {}
 
+    if (cleanWithoutPrefix.isNotEmpty && cleanWithoutPrefix != clean) {
+      try {
+        final directRef2 = _suppliersRef.doc(cleanWithoutPrefix);
+        final directSnap2 = await directRef2.get();
+        if (directSnap2.exists) return directRef2;
+      } catch (_) {}
+    }
+
     try {
       final q1 = await _suppliersRef.where('name', isEqualTo: clean).limit(1).get();
       if (q1.docs.isNotEmpty) return q1.docs.first.reference;
 
+      if (cleanWithoutPrefix.isNotEmpty && cleanWithoutPrefix != clean) {
+        final q1b = await _suppliersRef.where('name', isEqualTo: cleanWithoutPrefix).limit(1).get();
+        if (q1b.docs.isNotEmpty) return q1b.docs.first.reference;
+      }
+
       final querySnap = await _suppliersRef.get();
       for (var doc in querySnap.docs) {
         final name = (doc.data() as Map<String, dynamic>)['name']?.toString() ?? '';
-        if (name.trim().toLowerCase() == clean.toLowerCase()) {
+        final sContact = (doc.data() as Map<String, dynamic>)['contact']?.toString() ?? '';
+        final cleanDocName = name.trim().toLowerCase();
+        if (cleanDocName == clean.toLowerCase() || cleanDocName == cleanWithoutPrefix.toLowerCase() ||
+            (sContact.isNotEmpty && (sContact == clean || sContact == cleanWithoutPrefix))) {
           return doc.reference;
         }
       }
@@ -504,25 +583,48 @@ class FirebaseService {
     String paymentMode = 'Cash',
     String referenceNumber = '',
     String remarks = '',
+    String customerName = '',
+    String customerPhone = '',
+    DateTime? paymentDate,
   }) async {
     try {
-      final docRef = await _findCustomerDocRef(customerId);
-      if (docRef == null) throw Exception('Customer doc not found for: $customerId');
-      String custName = '';
-      String custPhone = '';
+      DocumentReference? docRef = await _findCustomerDocRef(customerId);
+      if (docRef == null && customerName.isNotEmpty) {
+        docRef = await _findCustomerDocRef(customerName);
+      }
+      if (docRef == null && customerPhone.isNotEmpty) {
+        docRef = await _findCustomerDocRef(customerPhone);
+      }
 
-      await _firestore.runTransaction((transaction) async {
-        final snapshot = await transaction.get(docRef);
-        if (!snapshot.exists) throw Exception('Customer not found');
-        final data = snapshot.data() as Map<String, dynamic>;
-        custName = data['name'] ?? '';
-        custPhone = data['phone'] ?? '';
-        final currentBalance = (data['pendingBalance'] as num?)?.toDouble() ?? 0.0;
-        final newBalance = (currentBalance - paymentAmount).clamp(0.0, 9999999.0);
-        transaction.update(docRef, {'pendingBalance': newBalance});
-      });
+      String custName = customerName;
+      String custPhone = customerPhone;
 
-      final now = DateTime.now();
+      if (docRef != null) {
+        await _firestore.runTransaction((transaction) async {
+          final snapshot = await transaction.get(docRef!);
+          if (!snapshot.exists) throw Exception('Customer not found');
+          final data = snapshot.data() as Map<String, dynamic>;
+          if (custName.isEmpty) custName = data['name'] ?? '';
+          if (custPhone.isEmpty) custPhone = data['phone'] ?? '';
+          final currentBalance = (data['pendingBalance'] as num?)?.toDouble() ?? 0.0;
+          final newBalance = (currentBalance - paymentAmount).clamp(0.0, 9999999.0);
+          transaction.update(docRef, {'pendingBalance': newBalance});
+        });
+      } else {
+        docRef = _customersRef.doc();
+        final nameToUse = custName.isNotEmpty ? custName : customerId;
+        final normalizedName = nameToUse.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+        custName = nameToUse;
+        final mapData = {
+          'name': nameToUse,
+          'phone': custPhone,
+          'pendingBalance': 0.0,
+          'searchName': normalizedName,
+        };
+        await docRef.set(mapData);
+      }
+
+      final now = paymentDate ?? DateTime.now();
 
       // Record this payment in history!
       await recordCustomerPayment(CustomerPaymentModel(
@@ -534,7 +636,7 @@ class FirebaseService {
       ));
 
       // Record RECEIPT voucher
-      final vNum = 'RCP-${now.millisecondsSinceEpoch.toString().substring(7)}';
+      final vNum = 'RCP-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
       final voucherDocRef = _vouchersRef.doc();
       await voucherDocRef.set(VoucherModel(
         id: voucherDocRef.id,
@@ -629,9 +731,56 @@ class FirebaseService {
       receiptNo: bill.receiptNo,
       items: bill.items,
       createdAt: bill.createdAt,
+      itemsSubtotal: bill.itemsSubtotal,
+      billDiscountAmount: bill.billDiscountAmount,
+      netTaxableAmount: bill.netTaxableAmount,
+      totalCGST: bill.totalCGST,
+      totalSGST: bill.totalSGST,
+      roundOff: bill.roundOff,
     );
     await docRef.set(newBill.toMap());
     return docRef.id;
+  }
+
+  Future<void> updatePurchaseBill(PurchaseBillModel bill) async {
+    try {
+      if (bill.id != null && bill.id!.isNotEmpty) {
+        await _purchaseBillsRef.doc(bill.id).update(bill.toMap());
+      } else {
+        final snap = await _purchaseBillsRef.where('billNumber', isEqualTo: bill.billNumber.trim()).limit(1).get();
+        if (snap.docs.isNotEmpty) {
+          await snap.docs.first.reference.update(bill.toMap());
+        }
+      }
+    } catch (e) {
+      debugPrint('Error updating purchase bill in Firestore: $e');
+    }
+  }
+
+  Future<void> deletePurchaseBill(String billId, {String? billNumber}) async {
+    try {
+      if (billId.isNotEmpty) {
+        await _purchaseBillsRef.doc(billId).delete();
+      }
+    } catch (e) {
+      debugPrint('Error deleting purchase bill doc $billId: $e');
+    }
+
+    if (billNumber != null && billNumber.trim().isNotEmpty) {
+      try {
+        final duplicates = await _purchaseBillsRef
+            .where('billNumber', isEqualTo: billNumber.trim())
+            .get()
+            .timeout(const Duration(seconds: 4));
+        for (final doc in duplicates.docs) {
+          if (doc.id != billId) {
+            await doc.reference.delete().timeout(const Duration(seconds: 4));
+          }
+        }
+      } catch (e) {
+        debugPrint('Error cleaning duplicate purchase bills: $e');
+      }
+    }
   }
 
   // ================= VOUCHERS API =================
@@ -651,6 +800,26 @@ class FirebaseService {
   }
 
   Future<String> createVoucher(VoucherModel voucher) async {
+    // 1. Check if a voucher with this exact voucherNumber already exists in Firestore to prevent duplicates
+    final vNum = voucher.voucherNumber.trim();
+    if (vNum.isNotEmpty) {
+      try {
+        final existingQuery = await _vouchersRef
+            .where('voucherNumber', isEqualTo: vNum)
+            .limit(1)
+            .get()
+            .timeout(const Duration(seconds: 4));
+        if (existingQuery.docs.isNotEmpty) {
+          final existingDoc = existingQuery.docs.first;
+          debugPrint('Voucher "$vNum" already exists in Firestore (${existingDoc.id}). Updating in place to avoid duplicate.');
+          await existingDoc.reference.update(voucher.toMap()).timeout(const Duration(seconds: 4));
+          return existingDoc.id;
+        }
+      } catch (e) {
+        debugPrint('Error checking existing voucher in Firestore: $e');
+      }
+    }
+
     final docRef = _vouchersRef.doc();
     final newVoucher = voucher.copyWith(id: docRef.id);
     await docRef.set(newVoucher.toMap());
@@ -722,8 +891,32 @@ class FirebaseService {
     return docRef.id;
   }
 
-  Future<void> deleteVoucher(String voucherId) async {
-    await _vouchersRef.doc(voucherId).delete();
+  Future<void> deleteVoucher(String voucherId, {String? voucherNumber}) async {
+    try {
+      if (voucherId.isNotEmpty) {
+        await _vouchersRef.doc(voucherId).delete();
+      }
+    } catch (e) {
+      debugPrint('Error deleting voucher doc $voucherId: $e');
+    }
+
+    // Also clean up any other duplicate documents sharing the same voucherNumber
+    if (voucherNumber != null && voucherNumber.trim().isNotEmpty) {
+      try {
+        final duplicates = await _vouchersRef
+            .where('voucherNumber', isEqualTo: voucherNumber.trim())
+            .get()
+            .timeout(const Duration(seconds: 4));
+        for (final doc in duplicates.docs) {
+          if (doc.id != voucherId) {
+            await doc.reference.delete().timeout(const Duration(seconds: 4));
+            debugPrint('Cleaned up duplicate voucher doc: ${doc.id}');
+          }
+        }
+      } catch (e) {
+        debugPrint('Error cleaning duplicate vouchers by voucherNumber: $e');
+      }
+    }
   }
 
   Future<void> updateSupplierDue(String supplierIdentifier, double newDue) async {

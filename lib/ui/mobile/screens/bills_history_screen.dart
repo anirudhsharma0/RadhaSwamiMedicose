@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 import '../../../core/constants/colors.dart';
 import '../../../providers/dashboard_provider.dart';
 import '../../../data/models/bill_model.dart';
-import '../../common/widgets/receipt_preview.dart';
+import '../widgets/mobile_receipt_preview.dart';
 import '../../../data/services/pdf_service.dart';
 
 
@@ -69,15 +69,15 @@ class _BillsHistoryScreenState extends State<BillsHistoryScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Expanded(
                 child: SingleChildScrollView(
                   controller: scrollController,
-                  child: ReceiptPreview(bill: bill),
+                  child: MobileReceiptPreview(bill: bill),
                 ),
               ),
-              const SizedBox(height: 16),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
+              // Action Buttons: 2-Row Layout to prevent any word wrapping!
               Row(
                 children: [
                   Expanded(
@@ -87,12 +87,18 @@ class _BillsHistoryScreenState extends State<BillsHistoryScreen> {
                         pharmacyName: dashProvider.pharmacyName,
                         storeAddress: dashProvider.storeAddress,
                       ),
-                      icon: const Icon(Icons.print, size: 18),
-                      label: const Text('Print'),
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
+                      icon: const Icon(Icons.print_rounded, size: 18),
+                      label: const Text('Print Receipt', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.success,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () => PdfService.shareReceipt(
@@ -100,47 +106,68 @@ class _BillsHistoryScreenState extends State<BillsHistoryScreen> {
                         pharmacyName: dashProvider.pharmacyName,
                         storeAddress: dashProvider.storeAddress,
                       ),
-                      icon: const Icon(Icons.share, size: 18),
-                      label: const Text('Share PDF'),
-                      style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  if (bill.status != 'CANCELLED')
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          showDialog(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: const Text('Cancel Bill?'),
-                              content: Text('Are you sure you want to cancel bill ${bill.billNumber} and issue a credit note?'),
-                              actions: [
-                                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Keep')),
-                                ElevatedButton(
-                                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-                                  onPressed: () {
-                                    dashProvider.cancelBill(bill);
-                                    if (!context.mounted) return;
-                                    Navigator.pop(ctx);
-                                    Navigator.pop(context);
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text('Bill ${bill.billNumber} cancelled & stock restored.')),
-                                    );
-                                  },
-                                  child: const Text('Cancel Bill'),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                        icon: const Icon(Icons.cancel, size: 18),
-                        label: const Text('Cancel Bill'),
-                        style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+                      icon: const Icon(Icons.share_rounded, size: 18),
+                      label: const Text('Share PDF', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
                       ),
                     ),
+                  ),
                 ],
               ),
+              if (bill.status != 'CANCELLED') ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          title: const Text('Cancel Bill?'),
+                          content: Text('Are you sure you want to cancel bill ${bill.billNumber} and issue a credit note?'),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Keep')),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppColors.error,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                              onPressed: () {
+                                dashProvider.cancelBill(bill);
+                                if (!context.mounted) return;
+                                Navigator.pop(ctx);
+                                Navigator.pop(context);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(content: Text('Bill ${bill.billNumber} cancelled & stock restored.')),
+                                );
+                              },
+                              child: const Text('Yes, Cancel Bill'),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.cancel_outlined, size: 16, color: AppColors.error),
+                    label: const Text(
+                      'Cancel Bill & Issue Credit Note',
+                      style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold, fontSize: 12),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Color(0xFFFCA5A5)),
+                      backgroundColor: const Color(0xFFFEF2F2),
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -407,42 +434,67 @@ class _BillsHistoryScreenState extends State<BillsHistoryScreen> {
                                           ),
                                         ],
                                       ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                        decoration: BoxDecoration(
-                                          color: isCredit
-                                              ? const Color(0xFFFEF2F2)
-                                              : const Color(0xFFECFDF5),
-                                          borderRadius: BorderRadius.circular(12),
-                                        ),
-                                        child: Text(
-                                          bill.paymentMode.toUpperCase(),
-                                          style: TextStyle(
-                                            color: isCredit ? AppColors.error : AppColors.primaryDark,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 10,
-                                            letterSpacing: 0.5,
+                                      Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                                            decoration: BoxDecoration(
+                                              color: isCredit
+                                                  ? const Color(0xFFFEF2F2)
+                                                  : const Color(0xFFECFDF5),
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            child: Text(
+                                              bill.paymentMode.toUpperCase(),
+                                              style: TextStyle(
+                                                color: isCredit ? AppColors.error : AppColors.primaryDark,
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 10,
+                                                letterSpacing: 0.5,
+                                              ),
+                                            ),
                                           ),
-                                        ),
+                                          const SizedBox(width: 4),
+                                          IconButton(
+                                            icon: const Icon(Icons.share_outlined, size: 17, color: AppColors.textSecondary),
+                                            tooltip: 'Share Receipt PDF',
+                                            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                            padding: EdgeInsets.zero,
+                                            onPressed: () => PdfService.shareReceipt(
+                                              bill,
+                                              pharmacyName: dashProvider.pharmacyName,
+                                              storeAddress: dashProvider.storeAddress,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 10),
+                                  const SizedBox(height: 8),
                                   Row(
                                     children: [
                                       const Icon(Icons.person_outline_rounded, size: 15, color: AppColors.textSecondary),
                                       const SizedBox(width: 6),
-                                      Text(
-                                        bill.customerName.isEmpty ? 'Walk-in Customer' : bill.customerName,
-                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
-                                      ),
-                                      if (bill.customerPhone.isNotEmpty) ...[
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          '(${bill.customerPhone})',
-                                          style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                                      Expanded(
+                                        child: Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                bill.customerName.isEmpty ? 'Walk-in Customer' : bill.customerName,
+                                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.textPrimary),
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                            if (bill.customerPhone.isNotEmpty) ...[
+                                              const SizedBox(width: 6),
+                                              Text(
+                                                '(${bill.customerPhone})',
+                                                style: const TextStyle(color: AppColors.textMuted, fontSize: 11.5),
+                                              ),
+                                            ],
+                                          ],
                                         ),
-                                      ],
+                                      ),
                                     ],
                                   ),
                                   const SizedBox(height: 4),

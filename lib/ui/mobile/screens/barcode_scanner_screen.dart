@@ -9,7 +9,8 @@ import '../../../data/models/medicine_master_model.dart';
 import '../../../data/services/sqlite_service.dart';
 
 class BarcodeScannerScreen extends StatefulWidget {
-  const BarcodeScannerScreen({super.key});
+  final bool isEmbedded;
+  const BarcodeScannerScreen({super.key, this.isEmbedded = false});
 
   @override
   State<BarcodeScannerScreen> createState() => _BarcodeScannerScreenState();
@@ -441,29 +442,64 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('QR / Barcode Scanner', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.black,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.flash_on, color: Colors.amber),
-            tooltip: 'Toggle Flashlight',
-            onPressed: () => cameraController.toggleTorch(),
-          ),
-          IconButton(
-            icon: const Icon(Icons.cameraswitch, color: Colors.white),
-            tooltip: 'Switch Camera',
-            onPressed: () => cameraController.switchCamera(),
-          ),
-        ],
-      ),
+      appBar: widget.isEmbedded
+          ? null
+          : AppBar(
+              title: const Text('QR / Barcode Scanner', style: TextStyle(fontWeight: FontWeight.bold)),
+              backgroundColor: Colors.black,
+              elevation: 0,
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.flash_on, color: Colors.amber),
+                  tooltip: 'Toggle Flashlight',
+                  onPressed: () => cameraController.toggleTorch(),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.cameraswitch, color: Colors.white),
+                  tooltip: 'Switch Camera',
+                  onPressed: () => cameraController.switchCamera(),
+                ),
+              ],
+            ),
       body: Stack(
         children: [
           MobileScanner(
             controller: cameraController,
             onDetect: _onDetect,
           ),
+          if (widget.isEmbedded)
+            Positioned(
+              top: 16,
+              right: 16,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      icon: const Icon(Icons.flash_on, color: Colors.amber, size: 20),
+                      tooltip: 'Toggle Flashlight',
+                      onPressed: () => cameraController.toggleTorch(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      shape: BoxShape.circle,
+                    ),
+                    child: IconButton(
+                      icon: const Icon(Icons.cameraswitch, color: Colors.white, size: 20),
+                      tooltip: 'Switch Camera',
+                      onPressed: () => cameraController.switchCamera(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           // Target Scanner Overlay Box
           Center(
             child: Container(

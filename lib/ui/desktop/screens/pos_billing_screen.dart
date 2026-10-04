@@ -12,13 +12,127 @@ import '../../../data/models/bill_model.dart';
 import '../../../data/models/customer_model.dart';
 import '../../common/widgets/custom_card.dart';
 import '../../common/widgets/receipt_preview.dart';
-import '../../common/widgets/loading_overlay.dart';
 import '../../../data/services/pdf_service.dart';
 import '../../../data/services/firebase_service.dart';
 
 
 class PosBillingScreen extends StatefulWidget {
   const PosBillingScreen({super.key});
+
+  /// Prominent Confirmation Popup when a bill is saved offline to local SQLite storage
+  static void showOfflineSavedDialog(BuildContext context, BillModel bill) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: const Color(0xFF1E293B),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFF334155), width: 1.5),
+        ),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF59E0B).withValues(alpha: 0.2),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.wifi_off_rounded, color: Color(0xFFF59E0B), size: 28),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '⚡ Bill Offline Save Ho Gaya!',
+                    style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                  Text(
+                    'Local SQLite Storage me safe hai',
+                    style: TextStyle(color: Color(0xFFF59E0B), fontSize: 12, fontWeight: FontWeight.w500),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 460,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F172A),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFF334155)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Bill No: ${bill.billNumber}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                        const SizedBox(height: 3),
+                        Text('Customer: ${bill.customerName}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                      ],
+                    ),
+                    Text(
+                      '₹${bill.netAmount.toStringAsFixed(2)}',
+                      style: const TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.bold, fontSize: 20),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Aapka laptop abhi offline hai (Wi-Fi band ya disconnected hai). Ye bill 1 second ke andar laptop ke local SQLite database me safely save ho chuka hai.',
+                style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF3B82F6).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFF3B82F6).withValues(alpha: 0.3)),
+                ),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.sync_rounded, color: Color(0xFF60A5FA), size: 20),
+                    SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Jaise hi laptop dobara internet (Wi-Fi) se connect hoga, ye bill background me bina kisi rukawat ke apne aap Cloud par sync ho jayega.',
+                        style: TextStyle(color: Color(0xFF93C5FD), fontSize: 12, height: 1.35),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            ),
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Theek Hai / Next Bill', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+          ),
+        ],
+      ),
+    );
+  }
 
   static void openQuickSaleDialog(BuildContext context) {
     final dashProvider = Provider.of<DashboardProvider>(context, listen: false);
@@ -73,7 +187,8 @@ class PosBillingScreen extends StatefulWidget {
 
               if (result['success'] == true) {
                 final BillModel completedBill = result['bill'];
-                if (result['isOffline'] == true) {
+                final bool isOffline = result['isOffline'] == true;
+                if (isOffline) {
                   dashProvider.addLocalBill(completedBill);
                 }
 
@@ -94,23 +209,26 @@ class PosBillingScreen extends StatefulWidget {
                 }
 
                 if (context.mounted) {
-                  showDialog(
-                    context: context,
-                    builder: (context) => AlertDialog(
-                      backgroundColor: AppColors.background,
-                      title: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            shouldPrint ? 'Bill Saved & Sent to Printer' : 'Bill Saved Successfully',
-                            style: const TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.close, color: AppColors.textSecondary),
-                            onPressed: () => Navigator.pop(context),
-                          )
-                        ],
-                      ),
+                  if (isOffline) {
+                    PosBillingScreen.showOfflineSavedDialog(context, completedBill);
+                  } else {
+                    showDialog(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        backgroundColor: AppColors.background,
+                        title: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              shouldPrint ? 'Bill Saved & Sent to Printer' : 'Bill Saved Successfully',
+                              style: const TextStyle(color: AppColors.textPrimary, fontSize: 16, fontWeight: FontWeight.bold),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                              onPressed: () => Navigator.pop(context),
+                            )
+                          ],
+                        ),
                       content: SizedBox(
                         width: 400,
                         child: ReceiptPreview(bill: completedBill),
@@ -136,14 +254,15 @@ class PosBillingScreen extends StatefulWidget {
                     ),
                   );
                 }
-              } else {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Checkout failed: ${result['message']}')),
-                  );
-                }
+              }
+            } else {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Checkout failed: ${result['message']}')),
+                );
               }
             }
+          }
 
             return Dialog(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -439,6 +558,7 @@ class _PosBillingScreenState extends State<PosBillingScreen> {
   List<CustomerModel> _filteredCustomers = [];
   bool _showCustomerSuggestions = false;
   bool _showVirtualNumpad = false;
+  bool _isCheckingOut = false;
 
   Future<void> _selectBillDate(BuildContext context, PosProvider posProvider) async {
     final picked = await showDatePicker(
@@ -858,6 +978,11 @@ class _PosBillingScreenState extends State<PosBillingScreen> {
   }
 
   void _triggerCheckout(PosProvider posProvider, DashboardProvider dashProvider, {bool shouldPrint = false}) async {
+    if (_isCheckingOut) return;
+    setState(() {
+      _isCheckingOut = true;
+    });
+
     // Sync customer fields
     posProvider.setCustomerName(_custNameController.text);
     posProvider.setCustomerPhone(_custPhoneController.text);
@@ -879,6 +1004,9 @@ class _PosBillingScreenState extends State<PosBillingScreen> {
           category: 'Manual Sale',
         );
       } else {
+        setState(() {
+          _isCheckingOut = false;
+        });
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('⚠️ Cart is Empty! Please add medicines or enter a Direct Sale Amount (₹).'),
@@ -891,25 +1019,30 @@ class _PosBillingScreenState extends State<PosBillingScreen> {
     }
 
     // Checkout with inventory stock revalidation
-    AppLoadingOverlay.show(context, message: 'Generating POS Bill & Updating Stock...');
     Map<String, dynamic> result;
     try {
       result = await posProvider.checkout(currentInventory: dashProvider.inventory);
     } finally {
       if (mounted) {
-        AppLoadingOverlay.hide(context);
+        setState(() {
+          _isCheckingOut = false;
+        });
       }
     }
 
+    // Safety guard: If widget was disposed while awaiting checkout, stop immediately
+    if (!mounted) return;
+
     if (result['success'] == true) {
       final BillModel completedBill = result['bill'];
+      final bool isOffline = result['isOffline'] == true;
 
       // If it was local fallback, update local dashboard list
-      if (result['isOffline'] == true) {
+      if (isOffline) {
         dashProvider.addLocalBill(completedBill);
       }
 
-      // Clear local UI text inputs
+      // Clear local UI text inputs safely
       _custNameController.clear();
       _custPhoneController.clear();
       _discountController.text = '0';
@@ -923,8 +1056,10 @@ class _PosBillingScreenState extends State<PosBillingScreen> {
         }
       });
 
-      // Trigger PDF print & Invoice Dialog ONLY if explicitly requested by clicking "Save & Print"
-      if (shouldPrint) {
+      if (isOffline) {
+        if (!mounted) return;
+        PosBillingScreen.showOfflineSavedDialog(context, completedBill);
+      } else if (shouldPrint) {
         try {
           await PdfService.printReceipt(
             completedBill,

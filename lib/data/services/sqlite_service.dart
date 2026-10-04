@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import '../models/bill_model.dart';
 import '../models/medicine_master_model.dart';
 import '../../core/utils/platform_utils.dart';
 
@@ -54,11 +56,14 @@ class SqliteService {
         debugPrint('Medicines master DB not found in assets or copy failed ($e). Creating a seed database at: $path');
         final db = await openDatabase(path, version: 1, onCreate: _createDb);
         await _seedInitialData(db);
+        await _ensureTablesExist(db);
         return db;
       }
     }
 
-    return await openDatabase(path);
+    final db = await openDatabase(path);
+    await _ensureTablesExist(db);
+    return db;
   }
 
   Future<void> _createDb(Database db, int version) async {
@@ -190,5 +195,86 @@ class SqliteService {
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+  }
+
+  // Ensure necessary auxiliary tables exist
+  Future<void> _ensureTablesExist(Database db) async {
+    try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS offline_bills (
+          id TEXT PRIMARY KEY,
+          billNumber TEXT,
+          customerName TEXT,
+          customerPhone TEXT,
+          data TEXT,
+          createdAt TEXT,
+          isSynced INTEGER DEFAULT 0
+        )
+      ''');
+    } catch (e) {
+      debugPrint('SqliteService _ensureTablesExist error: $e');
+    }
+  }
+
+  /// Save an offline bill in SQLite for instant persistence
+  Future<void> saveOfflineBill(BillModel bill) async {
+    try {
+      final db = await database;
+      if (db == null) return;
+      await _ensureTablesExist(db);
+      final map = bill.toMap();
+      map['id'] = bill.id;
+      map['createdAt'] = bill.createdAt.toIso8601String();
+      await db.insert(
+        'offline_bills',
+        {
+          'id': bill.id,
+          'billNumber': bill.billNumber,
+          'customerName': bill.customerName,
+          'customerPhone': bill.customerPhone,
+          'data': jsonEncode(map),
+          'createdAt': bill.createdAt.toIso8601String(),
+          'isSynced': 0,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      debugPrint('SqliteService: Offline bill saved to SQLite: ${bill.billNumber} (${bill.id})');
+    } catch (e) {
+      debugPrint('SqliteService saveOfflineBill error: $e');
+    }
+  }
+
+  /// Get all unsynced offline bills from SQLite
+  Future<List<BillModel>> getOfflineBills() async {
+    try {
+      final db = await database;
+      if (db == null) return [];
+      await _ensureTablesExist(db);
+      final records = await db.query(
+        'offline_bills',
+        where: 'isSynced = 0',
+        orderBy: 'createdAt ASC',
+      );
+      return records.map((row) {
+        final jsonStr = row['data'] as String;
+        final map = Map<String, dynamic>.from(jsonDecode(jsonStr) as Map);
+        return BillModel.fromMap(map, row['id'] as String);
+      }).toList();
+    } catch (e) {
+      debugPrint('SqliteService getOfflineBills error: $e');
+      return [];
+    }
+  }
+
+  /// Delete an offline bill after it has been synced to Cloud Firestore
+  Future<void> deleteOfflineBill(String id) async {
+    try {
+      final db = await database;
+      if (db == null) return;
+      await db.delete('offline_bills', where: 'id = ?', whereArgs: [id]);
+      debugPrint('SqliteService: Offline bill deleted from SQLite: $id');
+    } catch (e) {
+      debugPrint('SqliteService deleteOfflineBill error: $e');
+    }
   }
 }

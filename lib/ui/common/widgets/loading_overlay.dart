@@ -1,21 +1,42 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../core/constants/colors.dart';
 
 class AppLoadingOverlay {
+  static BuildContext? _dialogContext;
   static bool _isShowing = false;
+  static Timer? _autoDismissTimer;
 
   /// Show non-dismissible loading overlay HUD dialog
   static void show(BuildContext context, {String message = 'Processing, please wait...'}) {
     if (_isShowing) return;
     _isShowing = true;
 
+    // Safety timeout: auto-hide after 5 seconds so it can NEVER get stuck
+    _autoDismissTimer?.cancel();
+    _autoDismissTimer = Timer(const Duration(seconds: 5), () {
+      if (_isShowing) {
+        debugPrint('AppLoadingOverlay safety timeout reached. Auto-closing overlay.');
+        hide();
+      }
+    });
+
     showDialog(
       context: context,
-      barrierDismissible: false,
+      barrierDismissible: true,
+      useRootNavigator: true,
       barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (ctx) {
+        _dialogContext = ctx;
         return PopScope(
-          canPop: false,
+          canPop: true,
+          onPopInvokedWithResult: (didPop, result) {
+            if (didPop) {
+              _isShowing = false;
+              _dialogContext = null;
+              _autoDismissTimer?.cancel();
+            }
+          },
           child: Dialog(
             backgroundColor: Colors.transparent,
             elevation: 0,
@@ -82,15 +103,30 @@ class AppLoadingOverlay {
       },
     ).then((_) {
       _isShowing = false;
+      _dialogContext = null;
+      _autoDismissTimer?.cancel();
     });
   }
 
   /// Hide the loading overlay HUD
-  static void hide(BuildContext context) {
+  static void hide([BuildContext? context]) {
+    _autoDismissTimer?.cancel();
     if (_isShowing) {
       _isShowing = false;
-      if (Navigator.canPop(context)) {
-        Navigator.of(context, rootNavigator: true).pop();
+      if (_dialogContext != null && _dialogContext!.mounted) {
+        try {
+          Navigator.of(_dialogContext!).pop();
+        } catch (_) {}
+        _dialogContext = null;
+        return;
+      }
+      if (context != null && context.mounted) {
+        try {
+          final rootNav = Navigator.of(context, rootNavigator: true);
+          if (rootNav.canPop()) {
+            rootNav.pop();
+          }
+        } catch (_) {}
       }
     }
   }
