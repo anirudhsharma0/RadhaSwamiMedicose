@@ -1,14 +1,14 @@
 {
   "project_info": {
-    "project_number": "172084599428",
-    "firebase_url": "https://medical-store-app-18b9a-default-rtdb.asia-southeast1.firebasedatabase.app",
-    "project_id": "medical-store-app-18b9a",
-    "storage_bucket": "medical-store-app-18b9a.firebasestorage.app"
+    "project_number": "54092078919",
+    "firebase_url": "https://syed-farhan-medicos-app-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "syed-farhan-medicos-app",
+    "storage_bucket": "syed-farhan-medicos-app.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:172084599428:android:b2bf94f48993b819fdc0d1",
+        "mobilesdk_app_id": "1:54092078919:android:dd2523774bdb1951d07662",
         "android_client_info": {
           "package_name": "com.medical.store.medical_store"
         }
@@ -16,7 +16,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCU87m0NZ9QKjE7nTiiWNTythTo0upQ1SY"
+          "current_key": "AIzaSyArdyOla7HL_VSOeK4Q6YKQpgNLM0Gx-ZA"
         }
       ],
       "services": {

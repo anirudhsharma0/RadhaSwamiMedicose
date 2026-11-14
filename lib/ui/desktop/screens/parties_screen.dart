@@ -2222,16 +2222,16 @@ class _PartiesScreenState extends State<PartiesScreen> {
 
     final isPaymentOut = transaction.type == 'Payment-Out' || transaction.type.toUpperCase().contains('OUT');
 
-    final headerTitle = isPaymentOut ? agencyName.toUpperCase() : 'M/s RAJESH MEDICOSE';
+    final headerTitle = isPaymentOut ? agencyName.toUpperCase() : 'M/s SYED FARHAN MEDICOS';
     final headerAddress = isPaymentOut
         ? ((party.address != null && party.address!.trim().isNotEmpty) ? party.address! : 'Wholesale Pharma Distributor')
-        : 'CHARWALA, CHARWALA (SIRSA)';
+        : 'Main Market';
     final headerContact = isPaymentOut
         ? (party.phone.trim().isNotEmpty ? 'Mob. ${party.phone}' : '')
-        : 'Mob. 9050524678';
+        : '';
 
-    final receivedFromText = isPaymentOut ? 'M/s RAJESH MEDICOSE' : 'M/s ${party.name}';
-    final signatoryText = isPaymentOut ? agencyName.toUpperCase() : 'RAJESH MEDICOSE';
+    final receivedFromText = isPaymentOut ? 'M/s SYED FARHAN MEDICOS' : 'M/s ${party.name}';
+    final signatoryText = isPaymentOut ? agencyName.toUpperCase() : 'SYED FARHAN MEDICOS';
 
     showDialog(
       context: context,
@@ -3154,12 +3154,11 @@ class _PartiesScreenState extends State<PartiesScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Text(
-                                  'M/s RAJESH MEDICOSE',
+                                  'M/s SYED FARHAN MEDICOS',
                                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.black),
                                 ),
-                                const Text('CHARWALA, CHARWALA', style: TextStyle(fontSize: 11, color: Colors.black87)),
-                                const Text('Ph.No.: 9050524678', style: TextStyle(fontSize: 11, color: Colors.black87)),
-                                const Text('D.L.No.: 7970/7970-OBR | GST: 06AAAAA0000A1Z5', style: TextStyle(fontSize: 10, color: Colors.black87)),
+                                const Text('Main Market', style: TextStyle(fontSize: 11, color: Colors.black87)),
+                                const Text('D.L.No.: DL-NEW-01 | GST: 06AAAAA0000A1Z5', style: TextStyle(fontSize: 10, color: Colors.black87)),
                                 const SizedBox(height: 6),
                                 Text(
                                   'Agency / Supplier: $displayPartyName',

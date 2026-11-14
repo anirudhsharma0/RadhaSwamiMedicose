@@ -24,9 +24,9 @@ class DashboardProvider extends ChangeNotifier {
   List<PurchaseBillModel> _purchaseBills = [];
 
   // Settings State
-  String _pharmacyName = 'Rajesh Medicose';
-  String _storeAddress = 'VPO Chaharwala (Sirsa) 125110';
-  String _gstin = '23AAAAA1111A1Z1';
+  String _pharmacyName = 'Syed Farhan Medicos';
+  String _storeAddress = 'Main Market';
+  String _gstin = '06AAAAA0000A1Z5';
 
   // Stream Subscriptions
   StreamSubscription? _billsSubscription;
@@ -82,9 +82,9 @@ class DashboardProvider extends ChangeNotifier {
   Future<void> _loadSettings() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      _pharmacyName = prefs.getString('pharmacyName') ?? 'Rajesh Medicose';
-      _storeAddress = prefs.getString('storeAddress') ?? 'VPO Chaharwala (Sirsa) 125110';
-      _gstin = prefs.getString('gstin') ?? '23AAAAA1111A1Z1';
+      _pharmacyName = prefs.getString('pharmacyName') ?? 'Syed Farhan Medicos';
+      _storeAddress = prefs.getString('storeAddress') ?? 'Main Market';
+      _gstin = prefs.getString('gstin') ?? '06AAAAA0000A1Z5';
       notifyListeners();
     } catch (e) {
       debugPrint('Error loading settings: $e');

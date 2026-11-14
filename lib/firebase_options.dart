@@ -41,24 +41,23 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyCQuGdyTxECIdAKbJuxiWmbJyR4s-yOYmg',
-    appId: '1:172084599428:web:c498039219e28891fdc0d1',
-    messagingSenderId: '172084599428',
-    projectId: 'medical-store-app-18b9a',
-    authDomain: 'medical-store-app-18b9a.firebaseapp.com',
-    databaseURL: 'https://medical-store-app-18b9a-default-rtdb.asia-southeast1.firebasedatabase.app',
-    storageBucket: 'medical-store-app-18b9a.firebasestorage.app',
+    apiKey: 'AIzaSyBcSI_aQaPIHVsH2lHeSm3cOQbgBffoWNs',
+    appId: '1:54092078919:web:ec49fd893bf18b80d07662',
+    messagingSenderId: '54092078919',
+    projectId: 'syed-farhan-medicos-app',
+    authDomain: 'syed-farhan-medicos-app.firebaseapp.com',
+    databaseURL: 'https://syed-farhan-medicos-app-default-rtdb.asia-southeast1.firebasedatabase.app',
+    storageBucket: 'syed-farhan-medicos-app.firebasestorage.app',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyCU87m0NZ9QKjE7nTiiWNTythTo0upQ1SY',
-    appId: '1:172084599428:android:b2bf94f48993b819fdc0d1',
-    messagingSenderId: '172084599428',
-    projectId: 'medical-store-app-18b9a',
-    databaseURL: 'https://medical-store-app-18b9a-default-rtdb.asia-southeast1.firebasedatabase.app',
-    storageBucket: 'medical-store-app-18b9a.firebasestorage.app',
+    apiKey: 'AIzaSyArdyOla7HL_VSOeK4Q6YKQpgNLM0Gx-ZA',
+    appId: '1:54092078919:android:dd2523774bdb1951d07662',
+    messagingSenderId: '54092078919',
+    projectId: 'syed-farhan-medicos-app',
+    databaseURL: 'https://syed-farhan-medicos-app-default-rtdb.asia-southeast1.firebasedatabase.app',
+    storageBucket: 'syed-farhan-medicos-app.firebasestorage.app',
   );
-
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyApRxMfM02SA1JJ72L7n1rpzUsb8a8hCRU',
     appId: '1:172084599428:ios:4ea50ec5cc5ee645fdc0d1',
@@ -80,12 +79,12 @@ class DefaultFirebaseOptions {
   );
 
   static const FirebaseOptions windows = FirebaseOptions(
-    apiKey: 'AIzaSyCQuGdyTxECIdAKbJuxiWmbJyR4s-yOYmg',
-    appId: '1:172084599428:web:ccf3ce1504e542c2fdc0d1',
-    messagingSenderId: '172084599428',
-    projectId: 'medical-store-app-18b9a',
-    authDomain: 'medical-store-app-18b9a.firebaseapp.com',
-    databaseURL: 'https://medical-store-app-18b9a-default-rtdb.asia-southeast1.firebasedatabase.app',
-    storageBucket: 'medical-store-app-18b9a.firebasestorage.app',
+    apiKey: 'AIzaSyBcSI_aQaPIHVsH2lHeSm3cOQbgBffoWNs',
+    appId: '1:54092078919:web:4f0ba57cfab2ddf8d07662',
+    messagingSenderId: '54092078919',
+    projectId: 'syed-farhan-medicos-app',
+    authDomain: 'syed-farhan-medicos-app.firebaseapp.com',
+    databaseURL: 'https://syed-farhan-medicos-app-default-rtdb.asia-southeast1.firebasedatabase.app',
+    storageBucket: 'syed-farhan-medicos-app.firebasestorage.app',
   );
 }

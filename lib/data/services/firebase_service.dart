@@ -14,8 +14,8 @@ class FirebaseService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  // Store ID for Rajesh Medicose client
-  String storeId = 'rajesh_medicose';
+  // Store ID for Syed Farhan Medicos client
+  String storeId = 'syed_farhan_medicos';
 
   FirebaseService._init() {
     // Enable offline persistence for Firestore if available on platform

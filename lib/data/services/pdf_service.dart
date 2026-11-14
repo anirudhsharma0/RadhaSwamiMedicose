@@ -45,11 +45,11 @@ class PdfService {
     final dateFormat = DateFormat('dd-MM-yyyy');
     final pName = (pharmacyName != null && pharmacyName.trim().isNotEmpty)
         ? pharmacyName
-        : 'Rajesh Medicose';
+        : 'Syed Farhan Medicos';
     final pAddress = (storeAddress != null && storeAddress.trim().isNotEmpty)
         ? storeAddress
-        : 'VPO Chaharwala (Sirsa) 125110';
-    final pGstin = (gstin != null && gstin.trim().isNotEmpty) ? gstin.trim() : '23AAAAA1111A1Z1';
+        : 'Main Market';
+    final pGstin = (gstin != null && gstin.trim().isNotEmpty) ? gstin.trim() : '06AAAAA0000A1Z5';
 
     // Group GST Slabs (5%, 12%, 18%, Exempt)
     double gst5Taxable = 0.0, gst5Tax = 0.0;
@@ -488,10 +488,10 @@ class PdfService {
     final isReceipt = voucher.type == 'RECEIPT';
     final pName = (pharmacyName != null && pharmacyName.trim().isNotEmpty)
         ? pharmacyName
-        : 'Rajesh Medicose';
+        : 'Syed Farhan Medicos';
     final pAddress = (storeAddress != null && storeAddress.trim().isNotEmpty)
         ? storeAddress
-        : 'VPO Chaharwala (Sirsa) 125110';
+        : 'Main Market';
 
     doc.addPage(
       pw.Page(
@@ -691,10 +691,10 @@ class PdfService {
     final dateFormat = DateFormat('dd-MM-yyyy hh:mm a');
     final pName = (pharmacyName != null && pharmacyName.trim().isNotEmpty)
         ? pharmacyName
-        : 'Rajesh Medicose';
+        : 'Syed Farhan Medicos';
     final pAddress = (storeAddress != null && storeAddress.trim().isNotEmpty)
         ? storeAddress
-        : 'VPO Chaharwala (Sirsa) 125110';
+        : 'Main Market';
 
     doc.addPage(
       pw.Page(
@@ -1147,10 +1147,10 @@ class PdfService {
     final doc = pw.Document();
     final dateFormat = DateFormat('dd-MM-yyyy');
 
-    final sName = (shopName != null && shopName.trim().isNotEmpty) ? shopName.trim() : 'M/s RAJESH MEDICOSE';
-    final sAddress = (shopAddress != null && shopAddress.trim().isNotEmpty) ? shopAddress.trim() : 'CHARWALA, CHARWALA';
-    final sPhone = (shopPhone != null && shopPhone.trim().isNotEmpty) ? shopPhone.trim() : 'Ph.No.: 9050524678';
-    final sDlGst = 'D.L.No. : ${shopDlNo ?? "7970/7970-OBR"}  |  GST : ${shopGstin ?? "06AAAAA0000A1Z5"}';
+    final sName = (shopName != null && shopName.trim().isNotEmpty) ? shopName.trim() : 'M/s SYED FARHAN MEDICOS';
+    final sAddress = (shopAddress != null && shopAddress.trim().isNotEmpty) ? shopAddress.trim() : 'Main Market';
+    final sPhone = (shopPhone != null && shopPhone.trim().isNotEmpty) ? shopPhone.trim() : '';
+    final sDlGst = 'D.L.No. : ${shopDlNo ?? "DL-NEW-01"}  |  GST : ${shopGstin ?? "06AAAAA0000A1Z5"}';
 
     int totalQty = 0;
     for (var it in items) {

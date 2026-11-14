@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "Rajesh Medicose" "\0"
-            VALUE "FileDescription", "Rajesh Medicose Management System" "\0"
+            VALUE "CompanyName", "Syed Farhan Medicos" "\0"
+            VALUE "FileDescription", "Syed Farhan Medicos Management System" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "RajeshMedicose" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 Rajesh Medicose. All rights reserved." "\0"
-            VALUE "OriginalFilename", "RajeshMedicose.exe" "\0"
-            VALUE "ProductName", "Rajesh Medicose" "\0"
+            VALUE "InternalName", "SyedFarhanMedicos" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Syed Farhan Medicos. All rights reserved." "\0"
+            VALUE "OriginalFilename", "SyedFarhanMedicos.exe" "\0"
+            VALUE "ProductName", "Syed Farhan Medicos" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
