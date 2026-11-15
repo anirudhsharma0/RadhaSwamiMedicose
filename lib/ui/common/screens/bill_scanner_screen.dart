@@ -18,6 +18,7 @@ class BillScannerScreen extends StatefulWidget {
 class _BillScannerScreenState extends State<BillScannerScreen> {
   final List<Uint8List> _selectedPages = [];
   bool _isScanning = false;
+  bool _isSendingToQueue = false;
   String _statusText = '';
   ScannedBillModel? _scannedBill;
 
@@ -255,12 +256,15 @@ class _BillScannerScreenState extends State<BillScannerScreen> {
   }
 
   Future<void> _sendToApprovalQueue() async {
+    if (_isSendingToQueue) return;
     if (_scannedBill == null || _scannedBill!.items.isEmpty) {
       _showSnackBar('No scanned items to save.', isError: true);
       return;
     }
 
     _syncHeaderData();
+
+    setState(() => _isSendingToQueue = true);
 
     try {
       await BillOcrService.instance.savePendingBill(_scannedBill!);
@@ -301,6 +305,8 @@ class _BillScannerScreenState extends State<BillScannerScreen> {
       );
     } catch (e) {
       _showSnackBar('Error sending to approval queue: $e', isError: true);
+    } finally {
+      if (mounted) setState(() => _isSendingToQueue = false);
     }
   }
 
@@ -1423,9 +1429,11 @@ class _BillScannerScreenState extends State<BillScannerScreen> {
                         ),
                         const SizedBox(height: 12),
                         ElevatedButton.icon(
-                          onPressed: _sendToApprovalQueue,
-                          icon: const Icon(Icons.mark_email_read),
-                          label: const Text('📩 Send for Admin Approval'),
+                          onPressed: _isSendingToQueue ? null : _sendToApprovalQueue,
+                          icon: _isSendingToQueue
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : const Icon(Icons.mark_email_read),
+                          label: Text(_isSendingToQueue ? 'Sending to Queue...' : '📩 Send for Admin Approval'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.emerald,
                             foregroundColor: Colors.white,
@@ -1455,9 +1463,11 @@ class _BillScannerScreenState extends State<BillScannerScreen> {
                       const SizedBox(width: 16),
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: _sendToApprovalQueue,
-                          icon: const Icon(Icons.mark_email_read),
-                          label: const Text('📩 Send for Admin Approval'),
+                          onPressed: _isSendingToQueue ? null : _sendToApprovalQueue,
+                          icon: _isSendingToQueue
+                              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : const Icon(Icons.mark_email_read),
+                          label: Text(_isSendingToQueue ? 'Sending...' : '📩 Send for Admin Approval'),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: AppColors.emerald,
                             foregroundColor: Colors.white,
