@@ -24,7 +24,7 @@ class DashboardProvider extends ChangeNotifier {
   List<PurchaseBillModel> _purchaseBills = [];
 
   // Settings State
-  String _pharmacyName = 'Syed Farhan Medicos';
+  String _pharmacyName = 'RadhaSwami Medicose';
   String _storeAddress = 'Main Market';
   String _gstin = '06AAAAA0000A1Z5';
 
@@ -82,7 +82,7 @@ class DashboardProvider extends ChangeNotifier {
   Future<void> _loadSettings() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      _pharmacyName = prefs.getString('pharmacyName') ?? 'Syed Farhan Medicos';
+      _pharmacyName = prefs.getString('pharmacyName') ?? 'RadhaSwami Medicose';
       _storeAddress = prefs.getString('storeAddress') ?? 'Main Market';
       _gstin = prefs.getString('gstin') ?? '06AAAAA0000A1Z5';
       notifyListeners();
@@ -603,8 +603,7 @@ class DashboardProvider extends ChangeNotifier {
   }
 
   List<InventoryModel> get lowStockMedicines {
-    // Alert if quantity < 15
-    return _inventory.where((item) => item.quantity < 15).toList();
+    return _inventory.where((item) => item.isLowStock).toList();
   }
 
   List<InventoryModel> get nearExpiryMedicines {

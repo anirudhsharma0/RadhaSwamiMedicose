@@ -892,7 +892,7 @@ class _PosBillingScreenState extends State<PosBillingScreen> {
     );
   }
 
-  void _addItemToCart(PosProvider posProvider) {
+  void _addItemToCart(PosProvider posProvider, {bool allowExpiredOverride = false}) {
     final name = _medicineNameController.text.trim().isNotEmpty
         ? _medicineNameController.text.trim()
         : (_selectedMasterMedicine?.medicineName ?? _searchController.text.trim());
@@ -923,6 +923,57 @@ class _PosBillingScreenState extends State<PosBillingScreen> {
       return;
     }
 
+    // Expiry check: block expired medicine by default with a prominent warning dialog
+    if (!allowExpiredOverride && PosProvider.isExpired(expiry)) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          title: const Row(
+            children: [
+              Icon(Icons.dangerous_rounded, color: AppColors.error, size: 28),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Expired Medicine Blocked!',
+                  style: TextStyle(color: AppColors.error, fontWeight: FontWeight.bold, fontSize: 17),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Medicine: $name', style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              Text('Batch: $batch  |  Expiry: $expiry', style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              const Text(
+                'Yeh batch expire ho chuka hai. Patient safety ke liye expired medicine billing blocked hai.',
+                style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _addItemToCart(posProvider, allowExpiredOverride: true);
+              },
+              child: const Text('Override & Add Anyway', style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx),
+              style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+              child: const Text('OK (Block)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
     final res = posProvider.addItemToCart(
       name: name,
       batch: batch,
@@ -930,6 +981,7 @@ class _PosBillingScreenState extends State<PosBillingScreen> {
       quantity: qty,
       mrp: mrp,
       salePrice: salePrice,
+      purchasePrice: _matchedInventoryItem?.purchasePrice ?? 0.0,
       availableStock: _matchedInventoryItem?.quantity,
       substitutes: _selectedMasterMedicine?.composition,
       category: _selectedMasterMedicine?.manufacturer,
@@ -1159,18 +1211,9 @@ class _PosBillingScreenState extends State<PosBillingScreen> {
 
     if (_matchedInventoryItem != null) {
       currentStockCount = _matchedInventoryItem!.quantity;
-      showLowStockWarning = currentStockCount < 15;
-
-      try {
-        final expParts = _matchedInventoryItem!.expiryDate.split('-');
-        if (expParts.isNotEmpty) {
-          final year = int.parse(expParts[0]);
-          final month = expParts.length > 1 ? int.parse(expParts[1]) : 1;
-          final expiry = DateTime(year, month);
-          final threeMonthsFromNow = DateTime.now().add(const Duration(days: 90));
-          showExpiryWarning = expiry.isBefore(threeMonthsFromNow);
-        }
-      } catch (_) {}
+      showLowStockWarning = _matchedInventoryItem!.isLowStock;
+      showExpiryWarning = PosProvider.isExpired(_matchedInventoryItem!.expiryDate) ||
+          PosProvider.isNearExpiry(_matchedInventoryItem!.expiryDate);
     }
 
     return KeyboardListener(
@@ -1966,6 +2009,22 @@ class _PosBillingScreenState extends State<PosBillingScreen> {
                                       ),
                                     ),
                                     const SizedBox(width: 8),
+                                    Tooltip(
+                                      message: 'Hold current bill for later',
+                                      child: OutlinedButton.icon(
+                                        onPressed: posProvider.cartItems.isEmpty
+                                            ? null
+                                            : () => _handleHoldCurrentBill(posProvider),
+                                        icon: const Icon(Icons.pause_circle_outline, size: 17, color: Colors.orange),
+                                        label: const Text('Hold', style: TextStyle(color: Colors.orange, fontSize: 13, fontWeight: FontWeight.bold)),
+                                        style: OutlinedButton.styleFrom(
+                                          side: const BorderSide(color: Colors.orange),
+                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
                                     Expanded(
                                       flex: 2,
                                       child: ElevatedButton.icon(
@@ -2172,7 +2231,161 @@ class _PosBillingScreenState extends State<PosBillingScreen> {
               );
             },
           ),
+          const SizedBox(width: 8),
+          Consumer<PosProvider>(
+            builder: (context, posProvider, _) {
+              final heldCount = posProvider.heldBills.length;
+              return InkWell(
+                onTap: () => _showHeldBillsDialog(context, posProvider),
+                borderRadius: BorderRadius.circular(6),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: heldCount > 0 ? Colors.orange.withValues(alpha: 0.15) : AppColors.background,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: heldCount > 0 ? Colors.orange : AppColors.border),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.pause_circle_filled, size: 14, color: heldCount > 0 ? Colors.orange.shade800 : AppColors.textSecondary),
+                      const SizedBox(width: 5),
+                      Text(
+                        'Held Bills ($heldCount)',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: heldCount > 0 ? Colors.orange.shade900 : AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _handleHoldCurrentBill(PosProvider posProvider) async {
+    if (posProvider.cartItems.isEmpty) {
+      final directAmt = double.tryParse(_directAmountController.text) ?? 0.0;
+      if (directAmt > 0) {
+        final remark = _directRemarkController.text.trim().isNotEmpty
+            ? _directRemarkController.text.trim()
+            : 'General Medical Sale';
+        posProvider.addItemToCart(
+          name: remark,
+          batch: 'MANUAL',
+          expiry: 'N/A',
+          quantity: 1,
+          mrp: directAmt,
+          salePrice: directAmt,
+          category: 'Manual Sale',
+        );
+        _directAmountController.clear();
+        _directRemarkController.clear();
+      }
+    }
+
+    final held = await posProvider.holdCurrentBill();
+    if (held == null || !mounted) return;
+    _custNameController.clear();
+    _custPhoneController.clear();
+    _discountController.text = '0';
+    _directAmountController.clear();
+    _directRemarkController.clear();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Bill held for ${held.customerName} (${held.totalQty} items, ₹${held.netAmount.toStringAsFixed(2)})'),
+        backgroundColor: Colors.orange.shade800,
+      ),
+    );
+  }
+
+  void _showHeldBillsDialog(BuildContext context, PosProvider posProvider) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Consumer<PosProvider>(
+        builder: (context, provider, _) {
+          final heldList = provider.heldBills;
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            title: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.pause_circle_filled, color: Colors.orange),
+                    const SizedBox(width: 8),
+                    Text('Held Bills (${heldList.length})', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  ],
+                ),
+                IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
+              ],
+            ),
+            content: SizedBox(
+              width: 520,
+              height: 360,
+              child: heldList.isEmpty
+                  ? const Center(
+                      child: Text(
+                        'Abhi koi bill hold par nahi hai.\nBilling ke dauraan "Hold" button dabakar kisi bhi bill ko pause kar sakte hain.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AppColors.textSecondary),
+                      ),
+                    )
+                  : ListView.separated(
+                      itemCount: heldList.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final held = heldList[index];
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: Colors.orange.withValues(alpha: 0.15),
+                            child: Text('${index + 1}', style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
+                          ),
+                          title: Text(
+                            '${held.customerName}  •  ₹${held.netAmount.toStringAsFixed(2)}',
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                          ),
+                          subtitle: Text(
+                            '${held.items.length} items (${held.totalQty} qty)  •  Held at ${DateFormat('hh:mm a').format(held.heldAt)}',
+                            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ElevatedButton.icon(
+                                onPressed: () async {
+                                  final resumed = await provider.resumeHeldBill(held.id);
+                                  if (resumed != null && mounted) {
+                                    _custNameController.text = resumed.customerName == 'Walk-in Customer' ? '' : resumed.customerName;
+                                    _custPhoneController.text = resumed.customerPhone;
+                                    _discountController.text = resumed.discount.toStringAsFixed(0);
+                                  }
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                },
+                                icon: const Icon(Icons.play_arrow, size: 16),
+                                label: const Text('Resume'),
+                                style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                              ),
+                              const SizedBox(width: 6),
+                              IconButton(
+                                tooltip: 'Discard Held Bill',
+                                icon: const Icon(Icons.delete_outline, color: AppColors.error),
+                                onPressed: () => provider.deleteHeldBill(held.id),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -2630,10 +2843,23 @@ class _PosBillingScreenState extends State<PosBillingScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // Action Buttons: Save / Submit Bill | Save & Print
+                // Action Buttons: Hold | Save / Submit Bill | Save & Print
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
+                    OutlinedButton.icon(
+                      onPressed: (posProvider.cartItems.isEmpty && (double.tryParse(_directAmountController.text) ?? 0.0) <= 0)
+                          ? null
+                          : () => _handleHoldCurrentBill(posProvider),
+                      icon: const Icon(Icons.pause_circle_outline, size: 18, color: Colors.orange),
+                      label: const Text('Hold Bill', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold, fontSize: 14)),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Colors.orange),
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
                     ElevatedButton.icon(
                       onPressed: () => _triggerCheckout(posProvider, dashProvider, shouldPrint: false),
                       icon: const Icon(Icons.check_circle_outline, size: 18),

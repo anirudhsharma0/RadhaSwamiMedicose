@@ -45,7 +45,7 @@ class PdfService {
     final dateFormat = DateFormat('dd-MM-yyyy');
     final pName = (pharmacyName != null && pharmacyName.trim().isNotEmpty)
         ? pharmacyName
-        : 'Syed Farhan Medicos';
+        : 'RadhaSwami Medicose';
     final pAddress = (storeAddress != null && storeAddress.trim().isNotEmpty)
         ? storeAddress
         : 'Main Market';
@@ -488,7 +488,7 @@ class PdfService {
     final isReceipt = voucher.type == 'RECEIPT';
     final pName = (pharmacyName != null && pharmacyName.trim().isNotEmpty)
         ? pharmacyName
-        : 'Syed Farhan Medicos';
+        : 'RadhaSwami Medicose';
     final pAddress = (storeAddress != null && storeAddress.trim().isNotEmpty)
         ? storeAddress
         : 'Main Market';
@@ -691,7 +691,7 @@ class PdfService {
     final dateFormat = DateFormat('dd-MM-yyyy hh:mm a');
     final pName = (pharmacyName != null && pharmacyName.trim().isNotEmpty)
         ? pharmacyName
-        : 'Syed Farhan Medicos';
+        : 'RadhaSwami Medicose';
     final pAddress = (storeAddress != null && storeAddress.trim().isNotEmpty)
         ? storeAddress
         : 'Main Market';
@@ -1147,7 +1147,7 @@ class PdfService {
     final doc = pw.Document();
     final dateFormat = DateFormat('dd-MM-yyyy');
 
-    final sName = (shopName != null && shopName.trim().isNotEmpty) ? shopName.trim() : 'M/s SYED FARHAN MEDICOS';
+    final sName = (shopName != null && shopName.trim().isNotEmpty) ? shopName.trim() : 'M/s RADHASWAMI MEDICOSE';
     final sAddress = (shopAddress != null && shopAddress.trim().isNotEmpty) ? shopAddress.trim() : 'Main Market';
     final sPhone = (shopPhone != null && shopPhone.trim().isNotEmpty) ? shopPhone.trim() : '';
     final sDlGst = 'D.L.No. : ${shopDlNo ?? "DL-NEW-01"}  |  GST : ${shopGstin ?? "06AAAAA0000A1Z5"}';

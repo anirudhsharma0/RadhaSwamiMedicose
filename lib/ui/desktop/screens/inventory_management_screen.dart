@@ -27,6 +27,7 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
   final TextEditingController _batchController = TextEditingController();
   final TextEditingController _expiryController = TextEditingController();
   final TextEditingController _qtyController = TextEditingController();
+  final TextEditingController _minStockController = TextEditingController(text: '10');
   final TextEditingController _mrpController = TextEditingController();
   final TextEditingController _salePriceController = TextEditingController();
   final TextEditingController _purchasePriceController = TextEditingController();
@@ -43,6 +44,7 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
     _batchController.dispose();
     _expiryController.dispose();
     _qtyController.dispose();
+    _minStockController.dispose();
     _mrpController.dispose();
     _salePriceController.dispose();
     _purchasePriceController.dispose();
@@ -58,6 +60,7 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
     _batchController.clear();
     _expiryController.clear();
     _qtyController.clear();
+    _minStockController.text = '10';
     _mrpController.clear();
     _salePriceController.clear();
     _purchasePriceController.clear();
@@ -79,6 +82,7 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
     final batch = _batchController.text.trim();
     final expiry = _expiryController.text.trim();
     final qty = int.tryParse(_qtyController.text) ?? 0;
+    final minStock = int.tryParse(_minStockController.text) ?? 10;
     final mrp = double.tryParse(_mrpController.text) ?? 0.0;
     final sale = double.tryParse(_salePriceController.text) ?? 0.0;
     final purchase = double.tryParse(_purchasePriceController.text) ?? 0.0;
@@ -96,6 +100,7 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
       salePrice: sale,
       purchasePrice: purchase,
       supplierName: supplier,
+      minStockLevel: minStock > 0 ? minStock : 10,
     );
 
     await provider.addInventory(newItem);
@@ -258,7 +263,7 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
                                         DataColumn(label: Text('Actions', style: TextStyle(fontWeight: FontWeight.bold))),
                                       ],
                                       rows: filteredInventory.map((item) {
-                                        final isLowStock = item.quantity < 15;
+                                        final isLowStock = item.isLowStock;
                                         return DataRow(
                                           cells: [
                                             DataCell(
@@ -299,7 +304,9 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
                                                   borderRadius: BorderRadius.circular(4),
                                                 ),
                                                 child: Text(
-                                                  item.quantity.toString(),
+                                                  isLowStock
+                                                      ? '${item.quantity} (Min: ${item.minStockLevel})'
+                                                      : '${item.quantity}',
                                                   style: TextStyle(
                                                     fontWeight: FontWeight.bold,
                                                     color: isLowStock ? AppColors.error : AppColors.textPrimary,
@@ -537,19 +544,39 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
                         },
                       ),
                       const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _qtyController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'In-Stock Quantity',
-                          prefixIcon: Icon(Icons.production_quantity_limits),
-                        ),
-                        validator: (val) {
-                          if (val == null || val.isEmpty) return 'Required';
-                          final qty = int.tryParse(val);
-                          if (qty == null || qty <= 0) return 'Must be > 0';
-                          return null;
-                        },
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 2,
+                            child: TextFormField(
+                              controller: _qtyController,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'In-Stock Qty',
+                                prefixIcon: Icon(Icons.production_quantity_limits),
+                              ),
+                              validator: (val) {
+                                if (val == null || val.isEmpty) return 'Required';
+                                final qty = int.tryParse(val);
+                                if (qty == null || qty <= 0) return 'Must be > 0';
+                                return null;
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 1,
+                            child: TextFormField(
+                              controller: _minStockController,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Min Alert',
+                                hintText: '10',
+                                prefixIcon: Icon(Icons.notifications_active_outlined),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       TextFormField(

@@ -17,7 +17,9 @@ class ReportsScreen extends StatefulWidget {
 
 class _ReportsScreenState extends State<ReportsScreen> {
   String _billSearchQuery = '';
-  int _selectedTab = 0; // 0 = Sales & Revenue MIS, 1 = Purchase & Supplier Reports
+  int _selectedTab = 0; // 0 = Sales & Revenue MIS, 1 = Purchase & Supplier Reports, 2 = Profit Margin
+  String _profitRange = 'ALL'; // 'ALL', 'TODAY', '7D', '30D'
+  String _profitSearchQuery = '';
 
   void _showCancelBillDialog(BuildContext context, BillModel bill, DashboardProvider provider) {
     showDialog(
@@ -173,13 +175,23 @@ class _ReportsScreenState extends State<ReportsScreen> {
       netRevenue += bill.netAmount;
 
       for (var item in bill.items) {
-        final matched = dashProvider.inventory.where(
-          (inv) => inv.medicineName.toLowerCase() == item.medicineName.toLowerCase()
-        );
-        if (matched.isNotEmpty) {
-          totalPurchaseCostOfSales += matched.first.purchasePrice * item.quantity;
+        if (item.purchasePrice > 0) {
+          totalPurchaseCostOfSales += item.purchasePrice * item.quantity;
         } else {
-          totalPurchaseCostOfSales += item.salePrice * 0.6 * item.quantity;
+          final matched = dashProvider.inventory.where(
+            (inv) => inv.medicineName.toLowerCase() == item.medicineName.toLowerCase() &&
+                (item.batchNumber.isEmpty || inv.batchNumber.toLowerCase() == item.batchNumber.toLowerCase()),
+          );
+          final fallbackMatched = matched.isNotEmpty
+              ? matched
+              : dashProvider.inventory.where(
+                  (inv) => inv.medicineName.toLowerCase() == item.medicineName.toLowerCase(),
+                );
+          if (fallbackMatched.isNotEmpty && fallbackMatched.first.purchasePrice > 0) {
+            totalPurchaseCostOfSales += fallbackMatched.first.purchasePrice * item.quantity;
+          } else {
+            totalPurchaseCostOfSales += item.salePrice * 0.6 * item.quantity;
+          }
         }
       }
     }
@@ -222,11 +234,19 @@ class _ReportsScreenState extends State<ReportsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _selectedTab == 0 ? 'Sales & Revenue MIS Analytics' : 'Purchase Bills & Supplier Register',
+                        _selectedTab == 0
+                            ? 'Sales & Revenue MIS Analytics'
+                            : _selectedTab == 1
+                                ? 'Purchase Bills & Supplier Register'
+                                : 'Profit Margin Report (Purchase vs Sale)',
                         style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
                       ),
                       Text(
-                        _selectedTab == 0 ? 'Track retail sales, profit margins, and credit notes' : 'Monitor stock purchase bills, vendor dues, and itemized purchase statements',
+                        _selectedTab == 0
+                            ? 'Track retail sales, profit margins, and credit notes'
+                            : _selectedTab == 1
+                                ? 'Monitor stock purchase bills, vendor dues, and itemized purchase statements'
+                                : 'Compare purchase rate vs sale rate and track medicine-wise profit margins',
                         style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -290,6 +310,32 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
                                   color: _selectedTab == 1 ? Colors.white : AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      InkWell(
+                        onTap: () => setState(() => _selectedTab = 2),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: _selectedTab == 2 ? AppColors.success : Colors.transparent,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.trending_up, size: 16, color: _selectedTab == 2 ? Colors.white : AppColors.textSecondary),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Profit Margin',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                  color: _selectedTab == 2 ? Colors.white : AppColors.textSecondary,
                                 ),
                               ),
                             ],
@@ -611,7 +657,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   ],
                 ),
               ),
-            ] else ...[
+            ] else if (_selectedTab == 1) ...[
               // PURCHASE REPORTS TAB
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -808,10 +854,261 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   ],
                 ),
               ),
+            ] else if (_selectedTab == 2) ...[
+              _buildProfitMarginTab(dashProvider, validBills),
             ],
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildProfitMarginTab(DashboardProvider dashProvider, List<BillModel> validBills) {
+    final now = DateTime.now();
+    final filteredBills = validBills.where((bill) {
+      if (_profitRange == 'TODAY') {
+        return bill.createdAt.year == now.year &&
+            bill.createdAt.month == now.month &&
+            bill.createdAt.day == now.day;
+      } else if (_profitRange == '7D') {
+        return bill.createdAt.isAfter(now.subtract(const Duration(days: 7)));
+      } else if (_profitRange == '30D') {
+        return bill.createdAt.isAfter(now.subtract(const Duration(days: 30)));
+      }
+      return true;
+    }).toList();
+
+    // Aggregate medicine-wise profit stats
+    final Map<String, _MedicineProfitRow> rowsByMed = {};
+    double periodSales = 0.0;
+    double periodCost = 0.0;
+
+    for (final bill in filteredBills) {
+      for (final item in bill.items) {
+        final key = item.medicineName.trim().toLowerCase();
+        double unitPurchase = item.purchasePrice;
+        if (unitPurchase <= 0) {
+          final exactBatch = dashProvider.inventory.where(
+            (inv) =>
+                inv.medicineName.trim().toLowerCase() == key &&
+                inv.batchNumber.trim().toLowerCase() == item.batchNumber.trim().toLowerCase(),
+          );
+          final byName = exactBatch.isNotEmpty
+              ? exactBatch
+              : dashProvider.inventory.where((inv) => inv.medicineName.trim().toLowerCase() == key);
+          if (byName.isNotEmpty && byName.first.purchasePrice > 0) {
+            unitPurchase = byName.first.purchasePrice;
+          } else {
+            unitPurchase = item.salePrice * 0.6;
+          }
+        }
+
+        final lineSale = item.salePrice * item.quantity;
+        final lineCost = unitPurchase * item.quantity;
+        periodSales += lineSale;
+        periodCost += lineCost;
+
+        final existing = rowsByMed[key];
+        if (existing == null) {
+          rowsByMed[key] = _MedicineProfitRow(
+            medicineName: item.medicineName.trim(),
+            qtySold: item.quantity,
+            totalSale: lineSale,
+            totalCost: lineCost,
+          );
+        } else {
+          existing.qtySold += item.quantity;
+          existing.totalSale += lineSale;
+          existing.totalCost += lineCost;
+        }
+      }
+    }
+
+    final q = _profitSearchQuery.trim().toLowerCase();
+    final rows = rowsByMed.values
+        .where((r) => q.isEmpty || r.medicineName.toLowerCase().contains(q))
+        .toList()
+      ..sort((a, b) => b.profit.compareTo(a.profit));
+
+    final periodProfit = periodSales - periodCost;
+    final periodMargin = periodSales > 0 ? (periodProfit / periodSales) * 100 : 0.0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Filter Chips + Search Bar
+        CustomCard(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final opt in [
+                    ('ALL', 'All Time'),
+                    ('TODAY', 'Today'),
+                    ('7D', 'Last 7 Days'),
+                    ('30D', 'Last 30 Days'),
+                  ])
+                    ChoiceChip(
+                      label: Text(opt.$2),
+                      selected: _profitRange == opt.$1,
+                      selectedColor: AppColors.success.withValues(alpha: 0.2),
+                      onSelected: (_) => setState(() => _profitRange = opt.$1),
+                    ),
+                ],
+              ),
+              SizedBox(
+                width: 300,
+                child: TextField(
+                  onChanged: (v) => setState(() => _profitSearchQuery = v),
+                  decoration: InputDecoration(
+                    hintText: 'Filter medicine name...',
+                    prefixIcon: const Icon(Icons.search, size: 18),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    isDense: true,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        // KPIs
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              SizedBox(
+                width: 250,
+                child: _buildReportKpi(
+                  'Total Sale Value',
+                  '₹${periodSales.toStringAsFixed(2)}',
+                  '${filteredBills.length} completed bill(s)',
+                  Icons.point_of_sale,
+                  AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: 16),
+              SizedBox(
+                width: 250,
+                child: _buildReportKpi(
+                  'Total Purchase Cost',
+                  '₹${periodCost.toStringAsFixed(2)}',
+                  'Cost of Goods Sold',
+                  Icons.shopping_bag,
+                  Colors.orange,
+                ),
+              ),
+              const SizedBox(width: 16),
+              SizedBox(
+                width: 250,
+                child: _buildReportKpi(
+                  'Gross Profit',
+                  '₹${periodProfit.toStringAsFixed(2)}',
+                  'Sale Rate - Purchase Rate',
+                  Icons.trending_up,
+                  periodProfit >= 0 ? AppColors.success : AppColors.error,
+                ),
+              ),
+              const SizedBox(width: 16),
+              SizedBox(
+                width: 250,
+                child: _buildReportKpi(
+                  'Profit Margin %',
+                  '${periodMargin.toStringAsFixed(1)}%',
+                  'Average Net Margin',
+                  Icons.percent,
+                  AppColors.teal,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        CustomCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Medicine-Wise Profit Margin Breakdown',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Purchase Rate vs Sale Rate comparison for all sold items (sorted by highest profit)',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 14),
+              rows.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.all(32.0),
+                      child: Center(
+                        child: Text(
+                          'Is period me koi sale items nahi mile.',
+                          style: TextStyle(color: AppColors.textMuted),
+                        ),
+                      ),
+                    )
+                  : SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: DataTable(
+                        headingRowColor: WidgetStateProperty.all(AppColors.border.withValues(alpha: 0.3)),
+                        columns: const [
+                          DataColumn(label: Text('Medicine Name', style: TextStyle(fontWeight: FontWeight.bold))),
+                          DataColumn(label: Text('Qty Sold', style: TextStyle(fontWeight: FontWeight.bold))),
+                          DataColumn(label: Text('Avg Purchase', style: TextStyle(fontWeight: FontWeight.bold))),
+                          DataColumn(label: Text('Avg Sale', style: TextStyle(fontWeight: FontWeight.bold))),
+                          DataColumn(label: Text('Total Cost', style: TextStyle(fontWeight: FontWeight.bold))),
+                          DataColumn(label: Text('Total Sale', style: TextStyle(fontWeight: FontWeight.bold))),
+                          DataColumn(label: Text('Profit (₹)', style: TextStyle(fontWeight: FontWeight.bold))),
+                          DataColumn(label: Text('Margin %', style: TextStyle(fontWeight: FontWeight.bold))),
+                        ],
+                        rows: rows.map((r) {
+                          final isPositive = r.profit >= 0;
+                          return DataRow(
+                            cells: [
+                              DataCell(Text(r.medicineName, style: const TextStyle(fontWeight: FontWeight.w600))),
+                              DataCell(Text('${r.qtySold}')),
+                              DataCell(Text('₹${r.avgPurchaseRate.toStringAsFixed(2)}')),
+                              DataCell(Text('₹${r.avgSaleRate.toStringAsFixed(2)}')),
+                              DataCell(Text('₹${r.totalCost.toStringAsFixed(2)}')),
+                              DataCell(Text('₹${r.totalSale.toStringAsFixed(2)}')),
+                              DataCell(
+                                Text(
+                                  '${isPositive ? '+' : ''}₹${r.profit.toStringAsFixed(2)}',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: isPositive ? AppColors.success : AppColors.error,
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: (isPositive ? AppColors.success : AppColors.error).withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    '${r.marginPercent.toStringAsFixed(1)}%',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 12,
+                                      color: isPositive ? AppColors.success : AppColors.error,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        }).toList(),
+                      ),
+                    ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -848,4 +1145,23 @@ class _ReportsScreenState extends State<ReportsScreen> {
       ),
     );
   }
+}
+
+class _MedicineProfitRow {
+  final String medicineName;
+  int qtySold;
+  double totalSale;
+  double totalCost;
+
+  _MedicineProfitRow({
+    required this.medicineName,
+    required this.qtySold,
+    required this.totalSale,
+    required this.totalCost,
+  });
+
+  double get avgSaleRate => qtySold > 0 ? totalSale / qtySold : 0.0;
+  double get avgPurchaseRate => qtySold > 0 ? totalCost / qtySold : 0.0;
+  double get profit => totalSale - totalCost;
+  double get marginPercent => totalSale > 0 ? (profit / totalSale) * 100 : 0.0;
 }

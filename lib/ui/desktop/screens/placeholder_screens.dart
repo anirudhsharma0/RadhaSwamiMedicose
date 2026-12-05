@@ -9,11 +9,13 @@ import '../../../data/models/medicine_master_model.dart';
 import '../../../data/services/sqlite_service.dart';
 import '../../../data/services/pdf_service.dart';
 import '../../../data/services/license_service.dart';
+import '../../../data/services/update_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 import '../../common/widgets/custom_card.dart';
+import '../../common/widgets/update_dialog.dart';
 
 // Unused legacy screens removed.
 // ================= 2. MEDICINE MASTER SCREEN (SQLite Browser) =================
@@ -2066,6 +2068,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
                             ),
                           ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // App Updates Section
+                  const Text('Software Updates', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'App Version: v${UpdateService.currentVersion}',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'GitHub Releases se naya update check aur install karein.',
+                              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                            ),
+                          ],
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: () => showAppUpdateDialog(context),
+                          icon: const Icon(Icons.system_update_rounded, size: 16),
+                          label: const Text('Check for Updates'),
+                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
                         ),
                       ],
                     ),

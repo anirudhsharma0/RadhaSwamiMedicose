@@ -5,6 +5,8 @@ import '../screens/bills_history_screen.dart';
 import '../screens/customer_ledger_screen.dart';
 
 import '../screens/barcode_scanner_screen.dart';
+import '../../../data/services/update_service.dart';
+import '../../common/widgets/update_dialog.dart';
 
 class MobileLayout extends StatefulWidget {
   const MobileLayout({super.key});
@@ -95,6 +97,19 @@ class _MobileLayoutState extends State<MobileLayout> {
                   ),
                   Row(
                     children: [
+                      Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.15),
+                          shape: BoxShape.circle,
+                        ),
+                        child: IconButton(
+                          icon: const Icon(Icons.system_update_rounded, color: Colors.white, size: 20),
+                          tooltip: 'Check for App Updates',
+                          onPressed: () => showAppUpdateDialog(context),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.all(2),
                         decoration: BoxDecoration(
@@ -375,6 +390,26 @@ class _MobileLayoutState extends State<MobileLayout> {
               ),
             ),
             const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: AppColors.primary),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                icon: const Icon(Icons.system_update_rounded, color: AppColors.primary),
+                label: const Text(
+                  'Check for Updates (v${UpdateService.currentVersion})',
+                  style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
+                ),
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  showAppUpdateDialog(context);
+                },
+              ),
+            ),
+            const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(

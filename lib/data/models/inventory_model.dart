@@ -8,6 +8,7 @@ class InventoryModel {
   final double salePrice;
   final double purchasePrice;
   final String supplierName;
+  final int minStockLevel;
 
   InventoryModel({
     this.id,
@@ -19,7 +20,11 @@ class InventoryModel {
     required this.salePrice,
     required this.purchasePrice,
     this.supplierName = '',
+    this.minStockLevel = 10,
   });
+
+  bool get isOutOfStock => quantity <= 0;
+  bool get isLowStock => quantity < minStockLevel;
 
   // Factory constructor to create an InventoryModel from a Firestore map
   factory InventoryModel.fromMap(Map<String, dynamic> map, String id) {
@@ -33,6 +38,7 @@ class InventoryModel {
       salePrice: (map['salePrice'] as num?)?.toDouble() ?? 0.0,
       purchasePrice: (map['purchasePrice'] as num?)?.toDouble() ?? 0.0,
       supplierName: map['supplierName'] ?? '',
+      minStockLevel: (map['minStockLevel'] as num?)?.toInt() ?? 10,
     );
   }
 
@@ -47,6 +53,7 @@ class InventoryModel {
       'salePrice': salePrice,
       'purchasePrice': purchasePrice,
       'supplierName': supplierName,
+      'minStockLevel': minStockLevel,
     };
   }
 
@@ -61,6 +68,7 @@ class InventoryModel {
     double? salePrice,
     double? purchasePrice,
     String? supplierName,
+    int? minStockLevel,
   }) {
     return InventoryModel(
       id: id ?? this.id,
@@ -72,6 +80,7 @@ class InventoryModel {
       salePrice: salePrice ?? this.salePrice,
       purchasePrice: purchasePrice ?? this.purchasePrice,
       supplierName: supplierName ?? this.supplierName,
+      minStockLevel: minStockLevel ?? this.minStockLevel,
     );
   }
 }

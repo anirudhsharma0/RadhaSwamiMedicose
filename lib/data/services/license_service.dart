@@ -16,13 +16,13 @@ class LicenseService {
   static const String _keyBlockReason = 'license_cached_block_reason';
 
   // Fallback defaults
-  String defaultClientId = 'SyedFarhanMedicos001';
+  String defaultClientId = 'RadhaSwamiMedicose';
   // Published Google Sheet CSV URL (User can change via settings or code)
   String defaultSheetUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR6cfryonGFEsn_3aeS1atXJknefIVb5A7eQ2SdY8lh_GrQV7zYDlOe0YEcyKYdwaPkkhhOgnXbM4J9/pub?output=csv';
 
   bool isBlocked = false;
   String blockReason = '';
-  String clientId = 'SyedFarhanMedicos001';
+  String clientId = 'RadhaSwamiMedicose';
   String sheetUrl = '';
   DateTime? lastOnlineVerified;
   int maxOfflineDays = 7;

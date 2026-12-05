@@ -2222,7 +2222,7 @@ class _PartiesScreenState extends State<PartiesScreen> {
 
     final isPaymentOut = transaction.type == 'Payment-Out' || transaction.type.toUpperCase().contains('OUT');
 
-    final headerTitle = isPaymentOut ? agencyName.toUpperCase() : 'M/s SYED FARHAN MEDICOS';
+    final headerTitle = isPaymentOut ? agencyName.toUpperCase() : 'M/s RADHASWAMI MEDICOSE';
     final headerAddress = isPaymentOut
         ? ((party.address != null && party.address!.trim().isNotEmpty) ? party.address! : 'Wholesale Pharma Distributor')
         : 'Main Market';
@@ -2230,8 +2230,8 @@ class _PartiesScreenState extends State<PartiesScreen> {
         ? (party.phone.trim().isNotEmpty ? 'Mob. ${party.phone}' : '')
         : '';
 
-    final receivedFromText = isPaymentOut ? 'M/s SYED FARHAN MEDICOS' : 'M/s ${party.name}';
-    final signatoryText = isPaymentOut ? agencyName.toUpperCase() : 'SYED FARHAN MEDICOS';
+    final receivedFromText = isPaymentOut ? 'M/s RADHASWAMI MEDICOSE' : 'M/s ${party.name}';
+    final signatoryText = isPaymentOut ? agencyName.toUpperCase() : 'RADHASWAMI MEDICOSE';
 
     showDialog(
       context: context,
@@ -3154,7 +3154,7 @@ class _PartiesScreenState extends State<PartiesScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 const Text(
-                                  'M/s SYED FARHAN MEDICOS',
+                                  'M/s RADHASWAMI MEDICOSE',
                                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.black),
                                 ),
                                 const Text('Main Market', style: TextStyle(fontSize: 11, color: Colors.black87)),

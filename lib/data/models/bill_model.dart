@@ -10,6 +10,7 @@ class BillItem {
   final String hsn;
   final double mrp;
   final double salePrice; // Rate per unit
+  final double purchasePrice; // Cost rate per unit (for profit margin reporting)
   final double schemeDiscPercent;
   final double tradeDiscPercent;
   final double gstPercent;
@@ -27,6 +28,7 @@ class BillItem {
     this.hsn = '',
     required this.mrp,
     required this.salePrice,
+    this.purchasePrice = 0.0,
     this.schemeDiscPercent = 0.0,
     this.tradeDiscPercent = 0.0,
     this.gstPercent = 0.0,
@@ -72,6 +74,7 @@ class BillItem {
       hsn: map['hsn'] ?? '',
       mrp: (map['mrp'] as num?)?.toDouble() ?? 0.0,
       salePrice: rate,
+      purchasePrice: (map['purchasePrice'] as num?)?.toDouble() ?? 0.0,
       schemeDiscPercent: (map['schemeDiscPercent'] as num?)?.toDouble() ?? 0.0,
       tradeDiscPercent: (map['tradeDiscPercent'] as num?)?.toDouble() ?? 0.0,
       gstPercent: (map['gstPercent'] as num?)?.toDouble() ?? 0.0,
@@ -92,6 +95,7 @@ class BillItem {
       'hsn': hsn,
       'mrp': mrp,
       'salePrice': salePrice,
+      'purchasePrice': purchasePrice,
       'schemeDiscPercent': schemeDiscPercent,
       'tradeDiscPercent': tradeDiscPercent,
       'gstPercent': gstPercent,

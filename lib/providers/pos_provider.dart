@@ -8,6 +8,66 @@ import '../data/models/medicine_master_model.dart';
 import '../data/services/sqlite_service.dart';
 import '../data/services/firebase_service.dart';
 
+class HeldBill {
+  final String id;
+  final String customerName;
+  final String customerPhone;
+  final List<BillItem> items;
+  final double discount;
+  final double gstPercentage;
+  final String paymentMode;
+  final DateTime? billDate;
+  final DateTime heldAt;
+  final String note;
+
+  HeldBill({
+    required this.id,
+    required this.customerName,
+    required this.customerPhone,
+    required this.items,
+    required this.discount,
+    required this.gstPercentage,
+    required this.paymentMode,
+    this.billDate,
+    required this.heldAt,
+    this.note = '',
+  });
+
+  double get totalAmount => items.fold(0.0, (sum, item) => sum + item.grossAmount);
+  double get taxableAmount => (totalAmount - discount).clamp(0.0, 9999999.0);
+  double get netAmount => (taxableAmount + (taxableAmount * gstPercentage / 100.0)).clamp(0.0, 9999999.0);
+  int get totalQty => items.fold(0, (sum, item) => sum + item.quantity);
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'customerName': customerName,
+        'customerPhone': customerPhone,
+        'items': items.map((e) => e.toMap()).toList(),
+        'discount': discount,
+        'gstPercentage': gstPercentage,
+        'paymentMode': paymentMode,
+        'billDate': billDate?.toIso8601String(),
+        'heldAt': heldAt.toIso8601String(),
+        'note': note,
+      };
+
+  factory HeldBill.fromMap(Map<String, dynamic> map) {
+    final rawItems = map['items'] as List? ?? [];
+    return HeldBill(
+      id: map['id']?.toString() ?? 'held_${DateTime.now().millisecondsSinceEpoch}',
+      customerName: map['customerName']?.toString() ?? '',
+      customerPhone: map['customerPhone']?.toString() ?? '',
+      items: rawItems.map((e) => BillItem.fromMap(Map<String, dynamic>.from(e as Map))).toList(),
+      discount: (map['discount'] as num?)?.toDouble() ?? 0.0,
+      gstPercentage: (map['gstPercentage'] as num?)?.toDouble() ?? 0.0,
+      paymentMode: map['paymentMode']?.toString() ?? 'Credit',
+      billDate: map['billDate'] != null ? DateTime.tryParse(map['billDate'].toString()) : null,
+      heldAt: map['heldAt'] != null ? (DateTime.tryParse(map['heldAt'].toString()) ?? DateTime.now()) : DateTime.now(),
+      note: map['note']?.toString() ?? '',
+    );
+  }
+}
+
 class PosProvider extends ChangeNotifier {
   // POS Billing Cart State
   List<BillItem> _cartItems = [];
@@ -25,11 +85,16 @@ class PosProvider extends ChangeNotifier {
   final List<BillModel> _localFallbackBills = [];
   static const _offlineBillsKey = 'pos_offline_bill_queue_v1';
 
+  // Held bills (Open Tabs)
+  final List<HeldBill> _heldBills = [];
+  static const _heldBillsKey = 'pos_held_bills_v1';
+
   DateTime? _billDate;
   Timer? _autoSyncTimer;
   bool _isSyncing = false;
 
   PosProvider() {
+    _loadHeldBills();
     _initializeOfflineQueue();
     _startAutoSyncTimer();
   }
@@ -157,6 +222,7 @@ class PosProvider extends ChangeNotifier {
 
   // Getters
   List<BillItem> get cartItems => _cartItems;
+  List<HeldBill> get heldBills => List.unmodifiable(_heldBills);
   String get customerName => _customerName;
   String get customerPhone => _customerPhone;
   double get discount => _discount;
@@ -258,6 +324,124 @@ class PosProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _loadHeldBills() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList(_heldBillsKey) ?? const [];
+      _heldBills.clear();
+      for (final raw in saved) {
+        final map = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+        _heldBills.add(HeldBill.fromMap(map));
+      }
+      if (_heldBills.isNotEmpty) notifyListeners();
+    } catch (e) {
+      debugPrint('Error loading held bills: $e');
+    }
+  }
+
+  Future<void> _persistHeldBills() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        _heldBillsKey,
+        _heldBills.map((b) => jsonEncode(b.toMap())).toList(),
+      );
+    } catch (e) {
+      debugPrint('Error saving held bills: $e');
+    }
+  }
+
+  /// Hold the current active bill and clear the cart for the next customer.
+  Future<HeldBill?> holdCurrentBill({String note = ''}) async {
+    if (_cartItems.isEmpty) return null;
+    final held = HeldBill(
+      id: 'hold_${DateTime.now().millisecondsSinceEpoch}',
+      customerName: _customerName.trim().isEmpty ? 'Walk-in Customer' : _customerName.trim(),
+      customerPhone: _customerPhone.trim(),
+      items: List<BillItem>.from(_cartItems),
+      discount: _discount,
+      gstPercentage: _gstPercentage,
+      paymentMode: _paymentMode,
+      billDate: _billDate,
+      heldAt: DateTime.now(),
+      note: note.trim(),
+    );
+    _heldBills.insert(0, held);
+    await _persistHeldBills();
+    resetCart(preserveBillDate: false);
+    return held;
+  }
+
+  /// Resume a held bill into the active POS cart.
+  Future<HeldBill?> resumeHeldBill(String id) async {
+    final idx = _heldBills.indexWhere((b) => b.id == id);
+    if (idx == -1) return null;
+    final held = _heldBills.removeAt(idx);
+    await _persistHeldBills();
+    _cartItems = List<BillItem>.from(held.items);
+    _customerName = held.customerName == 'Walk-in Customer' ? '' : held.customerName;
+    _customerPhone = held.customerPhone;
+    _discount = held.discount;
+    _gstPercentage = held.gstPercentage;
+    _paymentMode = held.paymentMode;
+    _billDate = held.billDate;
+    notifyListeners();
+    return held;
+  }
+
+  Future<void> deleteHeldBill(String id) async {
+    _heldBills.removeWhere((b) => b.id == id);
+    await _persistHeldBills();
+    notifyListeners();
+  }
+
+  /// Parse expiry strings like YYYY-MM, YYYY-MM-DD, MM/YY, MM/YYYY, DD-MM-YYYY.
+  static DateTime? parseExpiryDate(String expiry) {
+    final clean = expiry.trim();
+    if (clean.isEmpty || clean.toUpperCase() == 'N/A' || clean.toUpperCase() == 'NA') return null;
+
+    final sep = clean.contains('-') ? '-' : (clean.contains('/') ? '/' : null);
+    if (sep == null) return null;
+    final parts = clean.split(sep).map((p) => int.tryParse(p.trim())).toList();
+    if (parts.any((p) => p == null)) return null;
+
+    if (parts.length == 2) {
+      final p0 = parts[0]!;
+      final p1 = parts[1]!;
+      if (p0 > 1900 && p1 >= 1 && p1 <= 12) {
+        return DateTime(p0, p1 + 1, 0, 23, 59, 59); // YYYY-MM -> last day of month
+      }
+      if (p0 >= 1 && p0 <= 12) {
+        final year = p1 < 100 ? 2000 + p1 : p1; // MM/YY or MM/YYYY
+        return DateTime(year, p0 + 1, 0, 23, 59, 59);
+      }
+    } else if (parts.length == 3) {
+      final p0 = parts[0]!;
+      final p1 = parts[1]!;
+      final p2 = parts[2]!;
+      if (p0 > 1900 && p1 >= 1 && p1 <= 12 && p2 >= 1 && p2 <= 31) {
+        return DateTime(p0, p1, p2, 23, 59, 59);
+      }
+      if (p2 > 1900 && p1 >= 1 && p1 <= 12 && p0 >= 1 && p0 <= 31) {
+        return DateTime(p2, p1, p0, 23, 59, 59);
+      }
+    }
+    return null;
+  }
+
+  static bool isExpired(String expiry) {
+    final dt = parseExpiryDate(expiry);
+    if (dt == null) return false;
+    return dt.isBefore(DateTime.now());
+  }
+
+  static bool isNearExpiry(String expiry, {int days = 90}) {
+    final dt = parseExpiryDate(expiry);
+    if (dt == null) return false;
+    final now = DateTime.now();
+    return !dt.isBefore(now) && dt.isBefore(now.add(Duration(days: days)));
+  }
+
   // Add item to active cart with stock limit validation
   Map<String, dynamic> addItemToCart({
     required String name,
@@ -266,6 +450,7 @@ class PosProvider extends ChangeNotifier {
     required int quantity,
     required double mrp,
     required double salePrice,
+    double purchasePrice = 0.0,
     int? availableStock,
     String? substitutes,
     String? category,
@@ -297,6 +482,7 @@ class PosProvider extends ChangeNotifier {
         quantity: totalRequestedQty,
         mrp: existingItem.mrp,
         salePrice: existingItem.salePrice,
+        purchasePrice: existingItem.purchasePrice > 0 ? existingItem.purchasePrice : purchasePrice,
         totalPrice: totalRequestedQty * existingItem.salePrice,
         substitutes: existingItem.substitutes ?? substitutes,
         category: existingItem.category ?? category,
@@ -309,6 +495,7 @@ class PosProvider extends ChangeNotifier {
         quantity: quantity,
         mrp: mrp,
         salePrice: salePrice,
+        purchasePrice: purchasePrice,
         totalPrice: quantity * salePrice,
         substitutes: substitutes,
         category: category,
@@ -328,6 +515,7 @@ class PosProvider extends ChangeNotifier {
         quantity: newQty,
         mrp: item.mrp,
         salePrice: item.salePrice,
+        purchasePrice: item.purchasePrice,
         totalPrice: newQty * item.salePrice,
         substitutes: item.substitutes,
         category: item.category,
