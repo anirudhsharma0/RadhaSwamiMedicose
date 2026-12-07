@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import 'package:path_provider/path_provider.dart';
 
 class AppUpdateInfo {
@@ -50,16 +51,67 @@ class UpdateService {
     return 0;
   }
 
+  static bool _isTrustedGithubHost(String host) {
+    final lower = host.toLowerCase();
+    return lower == 'github.com' ||
+        lower.endsWith('.github.com') ||
+        lower.endsWith('.githubusercontent.com');
+  }
+
+  static bool _isSslCertError(Object error) {
+    if (error is TlsException) return true;
+    final msg = error.toString();
+    return msg.contains('HandshakeException') ||
+        msg.contains('CERTIFICATE_VERIFY_FAILED');
+  }
+
+  http.Client _createClient({bool allowGithubSslFallback = false}) {
+    if (!allowGithubSslFallback || kIsWeb) {
+      return http.Client();
+    }
+    final ioHttpClient = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15)
+      ..badCertificateCallback = (X509Certificate cert, String host, int port) {
+        return _isTrustedGithubHost(host);
+      };
+    return IOClient(ioHttpClient);
+  }
+
+  Future<http.Response> _getWithSslFallback(
+    Uri url,
+    Map<String, String> headers,
+  ) async {
+    final strictClient = _createClient();
+    try {
+      return await strictClient
+          .get(url, headers: headers)
+          .timeout(const Duration(seconds: 12));
+    } catch (e) {
+      if (!_isSslCertError(e)) rethrow;
+      // Fallback for Windows machines with outdated root CAs or AV HTTPS scanning
+      final fallbackClient = _createClient(allowGithubSslFallback: true);
+      try {
+        return await fallbackClient
+            .get(url, headers: headers)
+            .timeout(const Duration(seconds: 12));
+      } finally {
+        fallbackClient.close();
+      }
+    } finally {
+      strictClient.close();
+    }
+  }
+
   /// Fetch latest GitHub Release for RadhaSwamiMedicose.
   Future<AppUpdateInfo> checkForUpdate() async {
     final url = Uri.parse('https://api.github.com/repos/$githubRepo/releases/latest');
-    final res = await http.get(
+    final res = await _getWithSslFallback(
       url,
-      headers: {
+      {
         'Accept': 'application/vnd.github+json',
         'User-Agent': 'WisdomPharma-Updater',
       },
-    ).timeout(const Duration(seconds: 12));
+    );
 
     if (res.statusCode == 404) {
       return AppUpdateInfo(
@@ -140,31 +192,12 @@ class UpdateService {
       await outFile.delete();
     }
 
-    final client = http.Client();
-    try {
-      final request = http.Request('GET', Uri.parse(downloadUrl));
-      final response = await client.send(request);
-      if (response.statusCode != 200) {
-        throw Exception('Download failed (HTTP ${response.statusCode})');
-      }
-
-      final totalBytes = response.contentLength ?? info.assetSizeBytes;
-      int received = 0;
-      final sink = outFile.openWrite();
-
-      await for (final chunk in response.stream) {
-        sink.add(chunk);
-        received += chunk.length;
-        if (totalBytes > 0) {
-          onProgress((received / totalBytes).clamp(0.0, 1.0));
-        }
-      }
-      await sink.flush();
-      await sink.close();
-      onProgress(1.0);
-    } finally {
-      client.close();
-    }
+    await _downloadFileWithSslFallback(
+      downloadUrl,
+      outFile,
+      info.assetSizeBytes,
+      onProgress,
+    );
 
     if (Platform.isWindows) {
       await Process.start(filePath, ['/SILENT'], mode: ProcessStartMode.detached);
@@ -173,6 +206,53 @@ class UpdateService {
       await _androidChannel.invokeMethod('installApk', {'filePath': filePath});
     } else {
       throw UnsupportedError('Auto-install is supported on Windows and Android.');
+    }
+  }
+
+  Future<void> _downloadFileWithSslFallback(
+    String downloadUrl,
+    File outFile,
+    int fallbackTotalBytes,
+    void Function(double progress) onProgress,
+  ) async {
+    Future<void> runDownload(bool allowFallback) async {
+      final client = _createClient(allowGithubSslFallback: allowFallback);
+      try {
+        final request = http.Request('GET', Uri.parse(downloadUrl));
+        final response = await client.send(request);
+        if (response.statusCode != 200) {
+          throw Exception('Download failed (HTTP ${response.statusCode})');
+        }
+
+        final totalBytes = response.contentLength ?? fallbackTotalBytes;
+        int received = 0;
+        final sink = outFile.openWrite();
+        try {
+          await for (final chunk in response.stream) {
+            sink.add(chunk);
+            received += chunk.length;
+            if (totalBytes > 0) {
+              onProgress((received / totalBytes).clamp(0.0, 1.0));
+            }
+          }
+          await sink.flush();
+        } finally {
+          await sink.close();
+        }
+        onProgress(1.0);
+      } finally {
+        client.close();
+      }
+    }
+
+    try {
+      await runDownload(false);
+    } catch (e) {
+      if (!_isSslCertError(e)) rethrow;
+      if (await outFile.exists()) {
+        await outFile.delete();
+      }
+      await runDownload(true);
     }
   }
 }
