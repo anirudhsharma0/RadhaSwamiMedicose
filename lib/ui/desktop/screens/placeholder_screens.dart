@@ -11,6 +11,7 @@ import '../../../data/services/sqlite_service.dart';
 import '../../../data/services/pdf_service.dart';
 import '../../../data/services/license_service.dart';
 import '../../../data/services/update_service.dart';
+import '../../../data/services/backup_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:pdf/pdf.dart';
@@ -2070,6 +2071,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late TextEditingController _addressController;
   late TextEditingController _gstinController;
   bool _isInitialized = false;
+  bool _isExportingBackup = false;
 
   @override
   void didChangeDependencies() {
@@ -2295,6 +2297,100 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           icon: const Icon(Icons.lock_reset_rounded, size: 16),
                           label: const Text('Change Password'),
                           style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // One-Click Backup & Excel Export Section
+                  const Text('Backup & Excel Export', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Download Full Store Backup & Excel Reports',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Bills, Stock Inventory, Customer Khata, Supplier Khata, aur Purchase Register ko 1-click me save karein.',
+                          style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        ),
+                        const SizedBox(height: 14),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 10,
+                          children: [
+                            ElevatedButton.icon(
+                              onPressed: _isExportingBackup
+                                  ? null
+                                  : () async {
+                                      setState(() => _isExportingBackup = true);
+                                      try {
+                                        final path = await BackupService.instance.exportFullJsonBackup(provider);
+                                        if (!context.mounted) return;
+                                        if (path != null) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('Full Backup saved: $path'),
+                                              backgroundColor: AppColors.success,
+                                            ),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text('Backup failed: $e'), backgroundColor: AppColors.error),
+                                          );
+                                        }
+                                      } finally {
+                                        if (mounted) setState(() => _isExportingBackup = false);
+                                      }
+                                    },
+                              icon: const Icon(Icons.backup_rounded, size: 16),
+                              label: Text(_isExportingBackup ? 'Exporting...' : 'Download Full Backup (.json)'),
+                              style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                            ),
+                            ElevatedButton.icon(
+                              onPressed: _isExportingBackup
+                                  ? null
+                                  : () async {
+                                      setState(() => _isExportingBackup = true);
+                                      try {
+                                        final path = await BackupService.instance.exportStoreExcelReport(provider);
+                                        if (!context.mounted) return;
+                                        if (path != null) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('Excel Report saved: $path'),
+                                              backgroundColor: AppColors.success,
+                                            ),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(content: Text('Excel export failed: $e'), backgroundColor: AppColors.error),
+                                          );
+                                        }
+                                      } finally {
+                                        if (mounted) setState(() => _isExportingBackup = false);
+                                      }
+                                    },
+                              icon: const Icon(Icons.table_chart_rounded, size: 16),
+                              label: Text(_isExportingBackup ? 'Exporting...' : 'Export Excel Report (.xlsx)'),
+                              style: ElevatedButton.styleFrom(backgroundColor: AppColors.teal),
+                            ),
+                          ],
                         ),
                       ],
                     ),

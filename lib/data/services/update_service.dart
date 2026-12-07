@@ -31,7 +31,7 @@ class UpdateService {
   static final UpdateService instance = UpdateService._init();
   UpdateService._init();
 
-  static const String currentVersion = '6.1.0';
+  static const String currentVersion = '6.2.0';
   static const String githubRepo = 'anirudhsharma0/RadhaSwamiMedicose';
   static const MethodChannel _androidChannel = MethodChannel('com.medical.store/updater');
 
