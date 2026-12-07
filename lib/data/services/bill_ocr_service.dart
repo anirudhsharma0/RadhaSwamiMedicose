@@ -443,7 +443,7 @@ class BillOcrService {
   static String get _defaultApiKey {
     if (_envApiKey.isNotEmpty) return _envApiKey;
     try {
-      return utf8.decode(base64Decode('QVEuQWI4Uk42TGRrSmJTUGxLeUdMcDNVbE1XVG96UC1oNmhxVU9iRS1waVFfbVZhMy1rdFE='));
+      return utf8.decode(base64Decode('QVEuQWI4Uk42SVRFbEhzT1VPTnhHMGdfM0RHZTNrUHhyNExFWXRVNzk3TnJ6UXZUWVIzNmc='));
     } catch (_) {
       return '';
     }

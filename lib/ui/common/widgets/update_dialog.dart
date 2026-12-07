@@ -2,24 +2,42 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/colors.dart';
 import '../../../data/services/update_service.dart';
 
+bool _startupUpdateChecked = false;
+
+/// Silently checks GitHub Releases on app launch and opens the update popup
+/// only if a newer version is available.
+Future<void> checkAndShowStartupUpdatePopup(BuildContext context) async {
+  if (_startupUpdateChecked) return;
+  _startupUpdateChecked = true;
+  try {
+    final info = await UpdateService.instance.checkForUpdate();
+    if (info.hasUpdate && context.mounted) {
+      await showAppUpdateDialog(context, initialInfo: info);
+    }
+  } catch (_) {
+    // Silent ignore when offline or GitHub unreachable on startup
+  }
+}
+
 /// Opens a cross-platform (Windows & Android) App Update check & download dialog.
-Future<void> showAppUpdateDialog(BuildContext context) async {
+Future<void> showAppUpdateDialog(BuildContext context, {AppUpdateInfo? initialInfo}) async {
   showDialog(
     context: context,
     barrierDismissible: false,
-    builder: (ctx) => const _AppUpdateDialog(),
+    builder: (ctx) => _AppUpdateDialog(initialInfo: initialInfo),
   );
 }
 
 class _AppUpdateDialog extends StatefulWidget {
-  const _AppUpdateDialog();
+  final AppUpdateInfo? initialInfo;
+  const _AppUpdateDialog({this.initialInfo});
 
   @override
   State<_AppUpdateDialog> createState() => _AppUpdateDialogState();
 }
 
 class _AppUpdateDialogState extends State<_AppUpdateDialog> {
-  bool _checking = true;
+  late bool _checking;
   bool _downloading = false;
   double _progress = 0.0;
   String? _error;
@@ -28,7 +46,13 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
   @override
   void initState() {
     super.initState();
-    _check();
+    if (widget.initialInfo != null) {
+      _info = widget.initialInfo;
+      _checking = false;
+    } else {
+      _checking = true;
+      _check();
+    }
   }
 
   Future<void> _check() async {

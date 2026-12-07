@@ -542,6 +542,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         : SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: DataTable(
+                            dataRowMinHeight: 54,
+                            dataRowMaxHeight: 68,
                             columns: const [
                               DataColumn(label: Text('Bill Number', style: TextStyle(fontWeight: FontWeight.bold))),
                               DataColumn(label: Text('Date & Time', style: TextStyle(fontWeight: FontWeight.bold))),
@@ -758,6 +760,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                         : SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: DataTable(
+                            dataRowMinHeight: 54,
+                            dataRowMaxHeight: 68,
                             columns: const [
                               DataColumn(label: Text('Invoice Ref No.', style: TextStyle(fontWeight: FontWeight.bold))),
                               DataColumn(label: Text('Date & Time', style: TextStyle(fontWeight: FontWeight.bold))),

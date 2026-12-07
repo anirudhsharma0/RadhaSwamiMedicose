@@ -7,6 +7,7 @@ import '../screens/customer_ledger_screen.dart';
 import '../screens/barcode_scanner_screen.dart';
 import '../../../data/services/update_service.dart';
 import '../../common/widgets/update_dialog.dart';
+import '../../common/widgets/change_password_dialog.dart';
 
 class MobileLayout extends StatefulWidget {
   const MobileLayout({super.key});
@@ -17,6 +18,14 @@ class MobileLayout extends StatefulWidget {
 
 class _MobileLayoutState extends State<MobileLayout> {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) checkAndShowStartupUpdatePopup(context);
+    });
+  }
 
   final List<String> _titles = const [
     'Store Overview & MIS',
@@ -406,6 +415,26 @@ class _MobileLayoutState extends State<MobileLayout> {
                 onPressed: () {
                   Navigator.pop(ctx);
                   showAppUpdateDialog(context);
+                },
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: AppColors.teal),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                icon: const Icon(Icons.lock_reset_rounded, color: AppColors.teal),
+                label: const Text(
+                  'Change Login Password',
+                  style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.teal),
+                ),
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  showChangePasswordDialog(context);
                 },
               ),
             ),

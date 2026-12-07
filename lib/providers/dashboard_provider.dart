@@ -10,6 +10,7 @@ import '../data/models/voucher_model.dart';
 import '../data/models/purchase_bill_model.dart';
 import '../data/models/party_transaction.dart';
 import '../data/services/firebase_service.dart';
+import 'pos_provider.dart';
 
 final List<CustomerModel> _initialUserCustomers = [];
 
@@ -608,19 +609,18 @@ class DashboardProvider extends ChangeNotifier {
 
   List<InventoryModel> get nearExpiryMedicines {
     final now = DateTime.now();
-    final threeMonthsFromNow = DateTime(now.year, now.month + 3, now.day);
-    return _inventory.where((item) {
-      try {
-        final expParts = item.expiryDate.split('-');
-        if (expParts.isEmpty) return false;
-        final year = int.parse(expParts[0]);
-        final month = expParts.length > 1 ? int.parse(expParts[1]) : 1;
-        final expiry = DateTime(year, month);
-        return expiry.isBefore(threeMonthsFromNow);
-      } catch (_) {
-        return false;
-      }
+    final threeMonthsFromNow = now.add(const Duration(days: 90));
+    final list = _inventory.where((item) {
+      final expiry = PosProvider.parseExpiryDate(item.expiryDate);
+      if (expiry == null) return false;
+      return expiry.isBefore(threeMonthsFromNow);
     }).toList();
+    list.sort((a, b) {
+      final da = PosProvider.parseExpiryDate(a.expiryDate) ?? DateTime(2099);
+      final db = PosProvider.parseExpiryDate(b.expiryDate) ?? DateTime(2099);
+      return da.compareTo(db);
+    });
+    return list;
   }
 
   double getCustomerPendingBalance(CustomerModel cust) {

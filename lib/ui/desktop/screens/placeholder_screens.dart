@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../../core/constants/colors.dart';
 import '../../../providers/dashboard_provider.dart';
+import '../../../providers/pos_provider.dart';
 import '../../../data/models/supplier_model.dart';
 import '../../../data/models/purchase_bill_model.dart';
 import '../../../data/models/medicine_master_model.dart';
@@ -16,6 +17,7 @@ import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 import '../../common/widgets/custom_card.dart';
 import '../../common/widgets/update_dialog.dart';
+import '../../common/widgets/change_password_dialog.dart';
 
 // Unused legacy screens removed.
 // ================= 2. MEDICINE MASTER SCREEN (SQLite Browser) =================
@@ -117,55 +119,204 @@ class _MedicineMasterScreenState extends State<MedicineMasterScreen> {
 }
 
 // ================= 3. EXPIRY MANAGEMENT SCREEN =================
-class ExpiryManagementScreen extends StatelessWidget {
+class ExpiryManagementScreen extends StatefulWidget {
   const ExpiryManagementScreen({super.key});
+
+  @override
+  State<ExpiryManagementScreen> createState() => _ExpiryManagementScreenState();
+}
+
+class _ExpiryManagementScreenState extends State<ExpiryManagementScreen> {
+  String _filter = 'ALL'; // 'EXPIRED', '90D', '180D', 'ALL'
+  String _search = '';
 
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<DashboardProvider>(context);
-    final nearExpiry = provider.nearExpiryMedicines;
+    final now = DateTime.now();
+
+    final tracked = provider.inventory.where((item) => item.quantity > 0).toList();
+    tracked.sort((a, b) {
+      final da = PosProvider.parseExpiryDate(a.expiryDate) ?? DateTime(2099);
+      final db = PosProvider.parseExpiryDate(b.expiryDate) ?? DateTime(2099);
+      return da.compareTo(db);
+    });
+
+    int expiredCount = 0;
+    int near90Count = 0;
+    int near180Count = 0;
+
+    for (final item in tracked) {
+      final dt = PosProvider.parseExpiryDate(item.expiryDate);
+      if (dt == null) continue;
+      final days = dt.difference(now).inDays;
+      if (days < 0) {
+        expiredCount++;
+      } else if (days <= 90) {
+        near90Count++;
+      } else if (days <= 180) {
+        near180Count++;
+      }
+    }
+
+    final q = _search.trim().toLowerCase();
+    final filtered = tracked.where((item) {
+      if (q.isNotEmpty &&
+          !item.medicineName.toLowerCase().contains(q) &&
+          !item.batchNumber.toLowerCase().contains(q) &&
+          !item.supplierName.toLowerCase().contains(q)) {
+        return false;
+      }
+      final dt = PosProvider.parseExpiryDate(item.expiryDate);
+      if (_filter == 'ALL') return true;
+      if (dt == null) return false;
+      final days = dt.difference(now).inDays;
+      if (_filter == 'EXPIRED') return days < 0;
+      if (_filter == '90D') return days <= 90;
+      if (_filter == '180D') return days <= 180;
+      return true;
+    }).toList();
 
     return Padding(
       padding: const EdgeInsets.all(24.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Expiry Management Desk', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
-          const SizedBox(height: 20),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Expiry Management Desk', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                    Text(
+                      'Track expired, near-expiry (90/180 days), and all stocked batches sorted by expiry date',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 240,
+                child: TextField(
+                  onChanged: (v) => setState(() => _search = v),
+                  decoration: InputDecoration(
+                    hintText: 'Search medicine, batch, supplier...',
+                    prefixIcon: const Icon(Icons.search, size: 18),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                    isDense: true,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              ChoiceChip(
+                label: Text('All Tracked (${tracked.length})'),
+                selected: _filter == 'ALL',
+                selectedColor: AppColors.primary.withValues(alpha: 0.18),
+                onSelected: (_) => setState(() => _filter = 'ALL'),
+              ),
+              ChoiceChip(
+                label: Text('Expired ($expiredCount)', style: TextStyle(color: expiredCount > 0 ? AppColors.error : null, fontWeight: FontWeight.bold)),
+                selected: _filter == 'EXPIRED',
+                selectedColor: AppColors.error.withValues(alpha: 0.18),
+                onSelected: (_) => setState(() => _filter = 'EXPIRED'),
+              ),
+              ChoiceChip(
+                label: Text('<= 90 Days (${expiredCount + near90Count})'),
+                selected: _filter == '90D',
+                selectedColor: Colors.orange.withValues(alpha: 0.2),
+                onSelected: (_) => setState(() => _filter = '90D'),
+              ),
+              ChoiceChip(
+                label: Text('<= 6 Months (${expiredCount + near90Count + near180Count})'),
+                selected: _filter == '180D',
+                selectedColor: Colors.amber.withValues(alpha: 0.25),
+                onSelected: (_) => setState(() => _filter = '180D'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
           Expanded(
             child: CustomCard(
               padding: EdgeInsets.zero,
-              child: nearExpiry.isEmpty
-                  ? const Center(child: Text('No medicines expiring soon!'))
+              child: filtered.isEmpty
+                  ? Center(
+                      child: Text(
+                        _filter == 'ALL'
+                            ? 'Abhi stock me koi active batch nahi hai.'
+                            : 'Is filter me koi medicine nahi mili!',
+                        style: const TextStyle(color: AppColors.textMuted),
+                      ),
+                    )
                   : SingleChildScrollView(
-                      child: DataTable(
-                        columns: const [
-                          DataColumn(label: Text('Medicine Name', style: TextStyle(fontWeight: FontWeight.bold))),
-                          DataColumn(label: Text('Batch Number', style: TextStyle(fontWeight: FontWeight.bold))),
-                          DataColumn(label: Text('Expiry Date', style: TextStyle(fontWeight: FontWeight.bold))),
-                          DataColumn(label: Text('Quantity', style: TextStyle(fontWeight: FontWeight.bold))),
-                          DataColumn(label: Text('Alert Level', style: TextStyle(fontWeight: FontWeight.bold))),
-                        ],
-                        rows: nearExpiry.map((item) {
-                          return DataRow(
-                            cells: [
-                              DataCell(Text(item.medicineName, style: const TextStyle(fontWeight: FontWeight.w600))),
-                              DataCell(Text(item.batchNumber)),
-                              DataCell(Text(item.expiryDate, style: const TextStyle(color: Colors.orange, fontWeight: FontWeight.bold))),
-                              DataCell(Text(item.quantity.toString())),
-                              DataCell(
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: Colors.orange.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(6),
+                      scrollDirection: Axis.vertical,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: DataTable(
+                          columnSpacing: 20,
+                          headingRowColor: WidgetStateProperty.all(AppColors.border.withValues(alpha: 0.3)),
+                          columns: const [
+                            DataColumn(label: Text('Medicine Name', style: TextStyle(fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text('Batch', style: TextStyle(fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text('Supplier', style: TextStyle(fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text('Expiry Date', style: TextStyle(fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text('Qty', style: TextStyle(fontWeight: FontWeight.bold))),
+                            DataColumn(label: Text('Status', style: TextStyle(fontWeight: FontWeight.bold))),
+                          ],
+                          rows: filtered.map((item) {
+                            final dt = PosProvider.parseExpiryDate(item.expiryDate);
+                            final daysLeft = dt?.difference(now).inDays;
+                            final isExpired = daysLeft != null && daysLeft < 0;
+                            final isNear90 = daysLeft != null && daysLeft >= 0 && daysLeft <= 90;
+                            final isNear180 = daysLeft != null && daysLeft > 90 && daysLeft <= 180;
+
+                            final Color badgeColor = isExpired
+                                ? AppColors.error
+                                : isNear90
+                                    ? Colors.orange
+                                    : isNear180
+                                        ? Colors.amber.shade800
+                                        : AppColors.success;
+                            final String badgeText = daysLeft == null
+                                ? 'Unknown'
+                                : isExpired
+                                    ? 'EXPIRED (${daysLeft.abs()}d ago)'
+                                    : isNear90
+                                        ? 'Near Expiry (${daysLeft}d)'
+                                        : isNear180
+                                            ? '${(daysLeft / 30).floor()}m left'
+                                            : 'Safe (${(daysLeft / 30).floor()}m)';
+
+                            return DataRow(
+                              cells: [
+                                DataCell(Text(item.medicineName, style: const TextStyle(fontWeight: FontWeight.w600))),
+                                DataCell(Text(item.batchNumber)),
+                                DataCell(Text(item.supplierName.isNotEmpty ? item.supplierName : 'Direct')),
+                                DataCell(Text(item.expiryDate, style: TextStyle(color: badgeColor, fontWeight: FontWeight.bold))),
+                                DataCell(Text(item.quantity.toString(), style: const TextStyle(fontWeight: FontWeight.bold))),
+                                DataCell(
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: badgeColor.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(badgeText, style: TextStyle(color: badgeColor, fontSize: 11, fontWeight: FontWeight.bold)),
                                   ),
-                                  child: const Text('Near Expiry', style: TextStyle(color: Colors.orange, fontSize: 11, fontWeight: FontWeight.bold)),
                                 ),
-                              ),
-                            ],
-                          );
-                        }).toList(),
+                              ],
+                            );
+                          }).toList(),
+                        ),
                       ),
                     ),
             ),
@@ -2105,6 +2256,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           onPressed: () => showAppUpdateDialog(context),
                           icon: const Icon(Icons.system_update_rounded, size: 16),
                           label: const Text('Check for Updates'),
+                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // App Login Security Section
+                  const Text('App Login Password', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Staff Login Security (Username: admin)',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
+                            ),
+                            SizedBox(height: 2),
+                            Text(
+                              'Desktop aur Mobile app open karne ka password yahan se badlein.',
+                              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                            ),
+                          ],
+                        ),
+                        ElevatedButton.icon(
+                          onPressed: () => showChangePasswordDialog(context),
+                          icon: const Icon(Icons.lock_reset_rounded, size: 16),
+                          label: const Text('Change Password'),
                           style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary),
                         ),
                       ],

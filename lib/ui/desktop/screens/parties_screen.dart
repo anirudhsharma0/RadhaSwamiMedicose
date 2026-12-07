@@ -12,6 +12,7 @@ import '../../../data/models/customer_model.dart';
 import '../../../data/models/voucher_model.dart';
 import '../../../data/models/purchase_bill_model.dart';
 import '../../../data/models/bill_model.dart';
+import '../../../data/models/inventory_model.dart';
 import '../../../data/models/medicine_master_model.dart';
 import '../../../data/models/party_transaction.dart';
 import '../../../data/services/sqlite_service.dart';
@@ -2000,8 +2001,9 @@ class _PartiesScreenState extends State<PartiesScreen> {
                     final mName = r['name']!.text.trim();
                     final bNo = r['batch']!.text.trim().isNotEmpty ? r['batch']!.text.trim() : 'N/A';
                     final exp = r['exp']!.text.trim().isNotEmpty ? r['exp']!.text.trim() : 'N/A';
-                    final qStr = r['qty']!.text.split('+').first.trim();
-                    final qty = int.tryParse(qStr) ?? 1;
+                    final qtyParts = r['qty']!.text.split('+');
+                    final qty = int.tryParse(qtyParts.first.trim()) ?? 1;
+                    final freeQty = qtyParts.length > 1 ? (int.tryParse(qtyParts[1].trim()) ?? 0) : 0;
                     final rate = double.tryParse(r['rate']!.text) ?? 0.0;
                     final mrp = double.tryParse(r['mrp']!.text) ?? (rate > 0 ? rate * 1.2 : 0.0);
                     final sch = double.tryParse(r['sch']?.text ?? '0.0') ?? 0.0;
@@ -2014,6 +2016,7 @@ class _PartiesScreenState extends State<PartiesScreen> {
                       'batchNumber': bNo,
                       'expiryDate': exp,
                       'qty': qty,
+                      'freeQty': freeQty,
                       'pack': pack,
                       'hsn': hsn,
                       'purchasePrice': rate,
@@ -2062,6 +2065,24 @@ class _PartiesScreenState extends State<PartiesScreen> {
                     totalSGST: finalSGST,
                     roundOff: finalRoundOff,
                   ));
+
+                  // Automatically add/update all purchased items (qty + freeQty) into Stock Inventory
+                  for (final item in purchaseItems) {
+                    final qty = (item['qty'] as int?) ?? 0;
+                    final freeQty = (item['freeQty'] as int?) ?? 0;
+                    final totalStockQty = qty + freeQty;
+                    if (totalStockQty <= 0) continue;
+                    await provider.addInventory(InventoryModel(
+                      medicineName: (item['medicineName'] ?? '').toString(),
+                      batchNumber: (item['batchNumber'] ?? 'N/A').toString(),
+                      expiryDate: (item['expiryDate'] ?? 'N/A').toString(),
+                      quantity: totalStockQty,
+                      mrp: (item['mrp'] as num?)?.toDouble() ?? 0.0,
+                      salePrice: (item['salePrice'] as num?)?.toDouble() ?? 0.0,
+                      purchasePrice: (item['purchasePrice'] as num?)?.toDouble() ?? 0.0,
+                      supplierName: party.name,
+                    ));
+                  }
 
                   if (party.partyType == 'Supplier') {
                     await provider.addSupplierPurchase(
@@ -4344,11 +4365,14 @@ class _PartiesScreenState extends State<PartiesScreen> {
                     size: 24,
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    _selectedCategoryFilter == 'CUSTOMERS'
-                        ? 'Customer Khata (ग्राहक खाता)'
-                        : (_selectedCategoryFilter == 'SUPPLIERS' ? 'Wholesale Suppliers (थोक विक्रेता)' : 'Khata Ledger & Parties'),
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                  Flexible(
+                    child: Text(
+                      _selectedCategoryFilter == 'CUSTOMERS'
+                          ? 'Customer Khata (ग्राहक खाता)'
+                          : (_selectedCategoryFilter == 'SUPPLIERS' ? 'Wholesale Suppliers (थोक विक्रेता)' : 'Khata Ledger & Parties'),
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                    ),
                   ),
                 ],
               ),
@@ -4406,53 +4430,57 @@ class _PartiesScreenState extends State<PartiesScreen> {
                 ),
               ),
 
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Flexible(
-                      child: Container(
-                        constraints: const BoxConstraints(maxWidth: 220),
-                        child: TextField(
-                          onChanged: (val) => setState(() => _transactionSearchQuery = val),
-                          decoration: InputDecoration(
-                            hintText: 'Search Transactions...',
-                            prefixIcon: const Icon(Icons.search, size: 16, color: AppColors.textSecondary),
-                            contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-                            isDense: true,
-                            fillColor: Colors.white,
-                            filled: true,
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: 170,
+                          child: TextField(
+                            onChanged: (val) => setState(() => _transactionSearchQuery = val),
+                            decoration: InputDecoration(
+                              hintText: 'Search Transactions...',
+                              prefixIcon: const Icon(Icons.search, size: 16, color: AppColors.textSecondary),
+                              contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                              isDense: true,
+                              fillColor: Colors.white,
+                              filled: true,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    OutlinedButton.icon(
-                      onPressed: () => _showImportChoiceDialog(context, provider),
-                      icon: const Icon(Icons.file_upload, size: 15, color: Colors.indigo),
-                      label: const Text('Import CSV', style: TextStyle(color: Colors.indigo, fontWeight: FontWeight.bold, fontSize: 12)),
-                      style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: Colors.indigo),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ElevatedButton.icon(
-                      onPressed: () => _showAddPartyDialog(context, provider),
-                      icon: const Icon(Icons.person_add_alt_1, size: 16),
-                      label: Text(
-                        _selectedCategoryFilter == 'CUSTOMERS' ? '+ New Customer' : (_selectedCategoryFilter == 'SUPPLIERS' ? '+ New Wholesaler' : '+ New Party'),
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-                      ),
-                      style: ElevatedButton.styleFrom(
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed: () => _showImportChoiceDialog(context, provider),
+                          icon: const Icon(Icons.file_upload, size: 15, color: Colors.indigo),
+                          label: const Text('Import CSV', style: TextStyle(color: Colors.indigo, fontWeight: FontWeight.bold, fontSize: 12)),
+                          style: OutlinedButton.styleFrom(
+                            side: const BorderSide(color: Colors.indigo),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ElevatedButton.icon(
+                          onPressed: () => _showAddPartyDialog(context, provider),
+                          icon: const Icon(Icons.person_add_alt_1, size: 16),
+                          label: Text(
+                            _selectedCategoryFilter == 'CUSTOMERS' ? '+ New Customer' : (_selectedCategoryFilter == 'SUPPLIERS' ? '+ New Wholesaler' : '+ New Party'),
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                          ),
+                          style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFDC2626),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                       ),
                     ),
                   ],
+                ),
+                  ),
                 ),
               ),
             ],
@@ -4975,14 +5003,19 @@ class _PartiesScreenState extends State<PartiesScreen> {
                                                   style: TextStyle(color: AppColors.textMuted),
                                                 ),
                                               )
-                                            : SingleChildScrollView(
-                                                child: SizedBox(
-                                                  width: double.infinity,
-                                                  child: DataTable(
-                                                    columnSpacing: 16,
-                                                    headingRowHeight: 44,
-                                                    dataRowMinHeight: 48,
-                                                    dataRowMaxHeight: 56,
+                                            : LayoutBuilder(
+                                                builder: (context, tableBox) => SingleChildScrollView(
+                                                  scrollDirection: Axis.vertical,
+                                                  child: SingleChildScrollView(
+                                                    scrollDirection: Axis.horizontal,
+                                                    child: ConstrainedBox(
+                                                      constraints: BoxConstraints(minWidth: tableBox.maxWidth),
+                                                      child: DataTable(
+                                                        columnSpacing: 12,
+                                                        horizontalMargin: 12,
+                                                        headingRowHeight: 44,
+                                                        dataRowMinHeight: 48,
+                                                        dataRowMaxHeight: 56,
                                                     showCheckboxColumn: false,
                                                     headingRowColor: WidgetStateProperty.all(Colors.grey.shade100),
                                                     columns: [
@@ -5124,6 +5157,8 @@ class _PartiesScreenState extends State<PartiesScreen> {
                                                         ],
                                                       );
                                                     }).toList(),
+                                                  ),
+                                                ),
                                                   ),
                                                 ),
                                               ),

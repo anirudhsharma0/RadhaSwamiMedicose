@@ -75,7 +75,7 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
     });
   }
 
-  void _saveStockItem(DashboardProvider provider) async {
+  void _saveStockItem(DashboardProvider provider, {BuildContext? dialogContext}) async {
     if (!_formKey.currentState!.validate()) return;
 
     final name = _nameController.text.trim();
@@ -154,6 +154,10 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
 
     _clearForm();
 
+    if (dialogContext != null && dialogContext.mounted) {
+      Navigator.pop(dialogContext);
+    }
+
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Stock for $name (Batch $batch) updated successfully.')),
@@ -175,107 +179,125 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
 
     return Padding(
       padding: const EdgeInsets.all(24.0),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Left Side: Inventory Table (Flex 7)
-          Expanded(
-            flex: 7,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          // Top Search bar, Quick Alerts & "+ Record New Purchase / Stock" Button
+          CustomCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
               children: [
-                // Search bar and Quick Alerts summary
-                CustomCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      hintText: 'Search Stock Inventory by name, batch, or supplier...',
+                      prefixIcon: Icon(Icons.search, color: AppColors.primary),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _searchController,
-                          onChanged: (_) => setState(() {}),
-                          decoration: const InputDecoration(
-                            hintText: 'Search Stock Inventory by name, batch, or supplier...',
-                            prefixIcon: Icon(Icons.search, color: AppColors.primary),
-                          ),
-                        ),
+                      // Low Stock Badge
+                      _buildAlertBadge(
+                        'Low Stock',
+                        '${dashProvider.lowStockMedicines.length}',
+                        dashProvider.lowStockMedicines.isNotEmpty ? AppColors.error : AppColors.success,
                       ),
                       const SizedBox(width: 12),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            // Low Stock Badge
-                            _buildAlertBadge(
-                              'Low Stock',
-                              '${dashProvider.lowStockMedicines.length}',
-                              dashProvider.lowStockMedicines.isNotEmpty ? AppColors.error : AppColors.success,
-                            ),
-                            const SizedBox(width: 12),
-                            // Expiring Soon Badge
-                            _buildAlertBadge(
-                              'Near Expiry',
-                              '${dashProvider.nearExpiryMedicines.length}',
-                              dashProvider.nearExpiryMedicines.isNotEmpty ? Colors.orange : AppColors.success,
-                            ),
-                          ],
+                      // Expiring Soon Badge
+                      _buildAlertBadge(
+                        'Near Expiry',
+                        '${dashProvider.nearExpiryMedicines.length}',
+                        dashProvider.nearExpiryMedicines.isNotEmpty ? Colors.orange : AppColors.success,
+                      ),
+                      const SizedBox(width: 14),
+                      ElevatedButton.icon(
+                        onPressed: () => _showRecordPurchaseStockDialog(context, dashProvider),
+                        icon: const Icon(Icons.add_box_rounded, size: 18),
+                        label: const Text('Record New Purchase / Stock', style: TextStyle(fontWeight: FontWeight.bold)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
 
-                // Main Inventory DataTable Card
-                Expanded(
-                  child: CustomCard(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Padding(
-                          padding: EdgeInsets.all(16.0),
-                          child: Text(
-                            'Active Medicine Inventory Database',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primaryLight),
-                          ),
-                        ),
-                        const Divider(color: AppColors.border, height: 1),
-                        Expanded(
-                          child: filteredInventory.isEmpty
-                              ? const Center(
-                                  child: Text('No stock items match your search filter.', style: TextStyle(color: AppColors.textMuted)),
-                                )
-                              : SingleChildScrollView(
-                                  scrollDirection: Axis.vertical,
-                                  child: SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: DataTable(
+          // Main Inventory DataTable Card (Full Width)
+          Expanded(
+            child: CustomCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.all(16.0),
+                    child: Text(
+                      'Active Medicine Inventory Database',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primaryLight),
+                    ),
+                  ),
+                  const Divider(color: AppColors.border, height: 1),
+                  Expanded(
+                    child: filteredInventory.isEmpty
+                        ? const Center(
+                            child: Text('No stock items match your search filter.', style: TextStyle(color: AppColors.textMuted)),
+                          )
+                        : SingleChildScrollView(
+                            scrollDirection: Axis.vertical,
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: DataTable(
+                                      columnSpacing: 14,
+                                      horizontalMargin: 12,
+                                      headingRowHeight: 38,
+                                      dataRowMinHeight: 38,
+                                      dataRowMaxHeight: 44,
+                                      headingTextStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                                      dataTextStyle: const TextStyle(fontSize: 11.5, color: AppColors.textPrimary),
                                       headingRowColor: WidgetStateProperty.all(AppColors.border.withValues(alpha: 0.3)),
                                       columns: const [
-                                        DataColumn(label: Text('Medicine Name', style: TextStyle(fontWeight: FontWeight.bold))),
-                                        DataColumn(label: Text('Batch', style: TextStyle(fontWeight: FontWeight.bold))),
-                                        DataColumn(label: Text('Supplier / Agency', style: TextStyle(fontWeight: FontWeight.bold))),
-                                        DataColumn(label: Text('Expiry', style: TextStyle(fontWeight: FontWeight.bold))),
-                                        DataColumn(label: Text('Qty', style: TextStyle(fontWeight: FontWeight.bold))),
-                                        DataColumn(label: Text('Cost Rate', style: TextStyle(fontWeight: FontWeight.bold))),
-                                        DataColumn(label: Text('Sale Rate', style: TextStyle(fontWeight: FontWeight.bold))),
-                                        DataColumn(label: Text('MRP', style: TextStyle(fontWeight: FontWeight.bold))),
-                                        DataColumn(label: Text('Actions', style: TextStyle(fontWeight: FontWeight.bold))),
+                                        DataColumn(label: Text('Medicine')),
+                                        DataColumn(label: Text('Batch')),
+                                        DataColumn(label: Text('Supplier')),
+                                        DataColumn(label: Text('Expiry')),
+                                        DataColumn(label: Text('Qty')),
+                                        DataColumn(label: Text('Cost')),
+                                        DataColumn(label: Text('Sale')),
+                                        DataColumn(label: Text('MRP')),
+                                        DataColumn(label: Text('Actions')),
                                       ],
                                       rows: filteredInventory.map((item) {
                                         final isLowStock = item.isLowStock;
                                         return DataRow(
                                           cells: [
                                             DataCell(
-                                              Text(
-                                                item.medicineName,
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w600,
-                                                  color: isLowStock ? AppColors.warning : AppColors.textPrimary,
+                                              SizedBox(
+                                                width: 150,
+                                                child: Text(
+                                                  item.medicineName,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: isLowStock ? AppColors.warning : AppColors.textPrimary,
+                                                  ),
                                                 ),
                                               ),
                                             ),
-                                            DataCell(Text(item.batchNumber)),
+                                            DataCell(Text(item.batchNumber, style: const TextStyle(fontSize: 11.5))),
                                             DataCell(
                                               Container(
                                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -284,19 +306,19 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
                                                   borderRadius: BorderRadius.circular(4),
                                                 ),
                                                 child: Text(
-                                                  item.supplierName.isNotEmpty ? item.supplierName : 'Direct Stock',
+                                                  item.supplierName.isNotEmpty ? item.supplierName : 'Direct',
                                                   style: TextStyle(
-                                                    fontSize: 11,
+                                                    fontSize: 10.5,
                                                     fontWeight: FontWeight.w600,
                                                     color: item.supplierName.isNotEmpty ? Colors.blue.shade800 : Colors.grey.shade700,
                                                   ),
                                                 ),
                                               ),
                                             ),
-                                            DataCell(Text(item.expiryDate)),
+                                            DataCell(Text(item.expiryDate, style: const TextStyle(fontSize: 11.5))),
                                             DataCell(
                                               Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                                 decoration: BoxDecoration(
                                                   color: isLowStock
                                                       ? AppColors.error.withValues(alpha: 0.15)
@@ -305,39 +327,44 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
                                                 ),
                                                 child: Text(
                                                   isLowStock
-                                                      ? '${item.quantity} (Min: ${item.minStockLevel})'
+                                                      ? '${item.quantity} (Min:${item.minStockLevel})'
                                                       : '${item.quantity}',
                                                   style: TextStyle(
+                                                    fontSize: 11,
                                                     fontWeight: FontWeight.bold,
                                                     color: isLowStock ? AppColors.error : AppColors.textPrimary,
                                                   ),
                                                 ),
                                               ),
                                             ),
-                                            DataCell(Text('₹${item.purchasePrice.toStringAsFixed(2)}')),
-                                            DataCell(Text('₹${item.salePrice.toStringAsFixed(2)}')),
-                                            DataCell(Text('₹${item.mrp.toStringAsFixed(2)}')),
+                                            DataCell(Text('₹${item.purchasePrice.toStringAsFixed(2)}', style: const TextStyle(fontSize: 11.5))),
+                                            DataCell(Text('₹${item.salePrice.toStringAsFixed(2)}', style: const TextStyle(fontSize: 11.5))),
+                                            DataCell(Text('₹${item.mrp.toStringAsFixed(2)}', style: const TextStyle(fontSize: 11.5))),
                                             DataCell(
                                               Row(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
                                                   IconButton(
+                                                    padding: EdgeInsets.zero,
+                                                    constraints: const BoxConstraints(),
                                                     icon: const Icon(Icons.edit, color: AppColors.primaryLight, size: 16),
                                                     onPressed: () {
-                                                      // Load item to edit form
-                                                      setState(() {
-                                                        _nameController.text = item.medicineName;
-                                                        _batchController.text = item.batchNumber;
-                                                        _expiryController.text = item.expiryDate;
-                                                        _qtyController.text = item.quantity.toString();
-                                                        _mrpController.text = item.mrp.toString();
-                                                        _salePriceController.text = item.salePrice.toString();
-                                                        _purchasePriceController.text = item.purchasePrice.toString();
-                                                        _supplierController.text = item.supplierName;
-                                                      });
+                                                      _nameController.text = item.medicineName;
+                                                      _batchController.text = item.batchNumber;
+                                                      _expiryController.text = item.expiryDate;
+                                                      _qtyController.text = item.quantity.toString();
+                                                      _minStockController.text = item.minStockLevel.toString();
+                                                      _mrpController.text = item.mrp.toString();
+                                                      _salePriceController.text = item.salePrice.toString();
+                                                      _purchasePriceController.text = item.purchasePrice.toString();
+                                                      _supplierController.text = item.supplierName;
+                                                      _showRecordPurchaseStockDialog(context, dashProvider);
                                                     },
                                                   ),
+                                                  const SizedBox(width: 8),
                                                   IconButton(
+                                                    padding: EdgeInsets.zero,
+                                                    constraints: const BoxConstraints(),
                                                     icon: const Icon(Icons.delete, color: AppColors.error, size: 16),
                                                     onPressed: () {
                                                       if (item.id != null) {
@@ -351,34 +378,73 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
                                           ],
                                         );
                                       }).toList(),
-                                    ),
-                                  ),
-                                ),
+                              ),
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showRecordPurchaseStockDialog(BuildContext context, DashboardProvider dashProvider) {
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return Dialog(
+            insetPadding: const EdgeInsets.all(20),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: SizedBox(
+              width: MediaQuery.of(ctx).size.width,
+              height: MediaQuery.of(ctx).size.height,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Dialog Header
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                    decoration: const BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                      border: Border(bottom: BorderSide(color: AppColors.border)),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.add_box_rounded, color: AppColors.primary, size: 24),
+                            SizedBox(width: 10),
+                            Text(
+                              'Record New Purchase/Stock',
+                              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: AppColors.primaryLight),
+                            ),
+                          ],
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.pop(dialogCtx),
                         ),
                       ],
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 20),
-
-          // Right Side: Add/Edit Stock Form (Flex 4)
-          Expanded(
-            flex: 4,
-            child: CustomCard(
-              child: Form(
-                key: _formKey,
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'Record New Purchase/Stock',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primaryLight),
-                      ),
-                      const SizedBox(height: 16),
+                  // Dialog Body
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 760),
+                          child: Form(
+                            key: _formKey,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
                       Autocomplete<MedicineMasterModel>(
                         optionsBuilder: (TextEditingValue textEditingValue) async {
                           if (textEditingValue.text.length < 2) {
@@ -388,7 +454,7 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
                         },
                         displayStringForOption: (MedicineMasterModel option) => option.medicineName,
                         onSelected: (MedicineMasterModel selection) {
-                          setState(() {
+                          setDialogState(() {
                             _nameController.text = selection.medicineName;
                             _selectedMedicineId = selection.id;
                             _selectedMedicineComposition = selection.composition;
@@ -741,7 +807,7 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
                                 DropdownMenuItem(value: 'Bank Transfer', child: Text('Bank Transfer')),
                               ],
                               onChanged: (val) {
-                                if (val != null) setState(() => _paymentMode = val);
+                                if (val != null) setDialogState(() => _paymentMode = val);
                               },
                             ),
                           ],
@@ -752,7 +818,10 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
                         children: [
                           Expanded(
                             child: OutlinedButton(
-                              onPressed: _clearForm,
+                              onPressed: () {
+                                _clearForm();
+                                setDialogState(() {});
+                              },
                               style: OutlinedButton.styleFrom(
                                 side: const BorderSide(color: AppColors.border),
                                 padding: const EdgeInsets.symmetric(vertical: 16),
@@ -764,7 +833,7 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
                           Expanded(
                             flex: 2,
                             child: ElevatedButton(
-                              onPressed: () => _saveStockItem(dashProvider),
+                              onPressed: () => _saveStockItem(dashProvider, dialogContext: dialogCtx),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.primary,
                                 padding: const EdgeInsets.symmetric(vertical: 16),
@@ -774,13 +843,18 @@ class _InventoryManagementScreenState extends State<InventoryManagementScreen> {
                           ),
                         ],
                       ),
-                    ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }

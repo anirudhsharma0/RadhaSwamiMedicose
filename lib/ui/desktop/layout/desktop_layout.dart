@@ -15,6 +15,7 @@ import '../screens/parties_screen.dart';
 import '../screens/medicine_rate_lookup_screen.dart';
 import '../../common/screens/bill_scanner_screen.dart';
 import '../../common/screens/pending_bills_screen.dart';
+import '../../common/widgets/update_dialog.dart';
 
 class DesktopLayout extends StatefulWidget {
   const DesktopLayout({super.key});
@@ -329,6 +330,10 @@ class _DesktopLayoutState extends State<DesktopLayout> {
           _now = DateTime.now();
         });
       }
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) checkAndShowStartupUpdatePopup(context);
     });
   }
 

@@ -14,6 +14,7 @@ import 'ui/mobile/layout/mobile_layout.dart';
 import 'data/services/firebase_service.dart';
 import 'data/services/license_service.dart';
 import 'ui/common/screens/license_blocked_screen.dart';
+import 'ui/common/screens/login_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -87,12 +88,22 @@ class LicenseGuardWrapper extends StatefulWidget {
 }
 
 class _LicenseGuardWrapperState extends State<LicenseGuardWrapper> {
+  bool _isLoggedIn = false;
+
   @override
   Widget build(BuildContext context) {
     if (LicenseService.instance.isBlocked) {
       return LicenseBlockedScreen(
         onUnlocked: () {
           setState(() {});
+        },
+      );
+    }
+
+    if (!_isLoggedIn) {
+      return LoginScreen(
+        onLoginSuccess: () {
+          setState(() => _isLoggedIn = true);
         },
       );
     }

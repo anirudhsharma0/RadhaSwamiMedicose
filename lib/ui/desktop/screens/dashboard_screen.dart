@@ -27,10 +27,52 @@ class DashboardScreen extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final isCompact = constraints.maxWidth < 980;
+        final isCompact = constraints.maxWidth < 680;
+        final kpiCards = [
+          _buildSummaryCard(
+            title: 'Total Sales',
+            value: '₹${totalSales.toStringAsFixed(2)}',
+            subtitle: '${dashProvider.bills.length} Bill(s)',
+            icon: Icons.shopping_cart,
+            iconColor: const Color(0xFF10B981),
+            iconBg: const Color(0xFFE6F4EA),
+          ),
+          _buildSummaryCard(
+            title: 'Stock Value',
+            value: '₹${totalPurchases.toStringAsFixed(2)}',
+            subtitle: '${dashProvider.purchaseBills.length} Purchase(s)',
+            icon: Icons.payments,
+            iconColor: const Color(0xFF3B82F6),
+            iconBg: const Color(0xFFE8F0FE),
+          ),
+          _buildSummaryCard(
+            title: 'Total Medicines',
+            value: '$totalMeds',
+            subtitle: 'Batches in Stock',
+            icon: Icons.medication,
+            iconColor: const Color(0xFF8B5CF6),
+            iconBg: const Color(0xFFF3E8FF),
+          ),
+          _buildSummaryCard(
+            title: 'Customers',
+            value: '$totalCustomers',
+            subtitle: 'Active Khata',
+            icon: Icons.people,
+            iconColor: const Color(0xFFF59E0B),
+            iconBg: const Color(0xFFFEF3C7),
+          ),
+          _buildSummaryCard(
+            title: 'Suppliers',
+            value: '${dashProvider.suppliers.length}',
+            subtitle: 'Wholesalers',
+            icon: Icons.local_shipping,
+            iconColor: const Color(0xFF0D9488),
+            iconBg: const Color(0xFFE6F4F1),
+          ),
+        ];
 
         return SingleChildScrollView(
-          padding: const EdgeInsets.all(24.0),
+          padding: const EdgeInsets.all(20.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -110,72 +152,23 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ),
 
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
+              if (constraints.maxWidth >= 720)
+                Row(
                   children: [
-                    SizedBox(
-                      width: 220,
-                      child: _buildSummaryCard(
-                        title: 'Total Sales',
-                        value: '₹${totalSales.toStringAsFixed(2)}',
-                        subtitle: 'Today +12.5%',
-                        icon: Icons.shopping_cart,
-                        iconColor: const Color(0xFF10B981),
-                        iconBg: const Color(0xFFE6F4EA),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    SizedBox(
-                      width: 220,
-                      child: _buildSummaryCard(
-                        title: 'Total Purchases',
-                        value: '₹${totalPurchases.toStringAsFixed(2)}',
-                        subtitle: 'Today +8.7%',
-                        icon: Icons.payments,
-                        iconColor: const Color(0xFF3B82F6),
-                        iconBg: const Color(0xFFE8F0FE),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    SizedBox(
-                      width: 220,
-                      child: _buildSummaryCard(
-                        title: 'Total Medicines',
-                        value: '$totalMeds',
-                        subtitle: 'In Stock',
-                        icon: Icons.medication,
-                        iconColor: const Color(0xFF8B5CF6),
-                        iconBg: const Color(0xFFF3E8FF),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    SizedBox(
-                      width: 220,
-                      child: _buildSummaryCard(
-                        title: 'Total Customers',
-                        value: '$totalCustomers',
-                        subtitle: 'Active',
-                        icon: Icons.people,
-                        iconColor: const Color(0xFFF59E0B),
-                        iconBg: const Color(0xFFFEF3C7),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    SizedBox(
-                      width: 220,
-                      child: _buildSummaryCard(
-                        title: 'Total Suppliers',
-                        value: '${dashProvider.suppliers.length}',
-                        subtitle: 'Active',
-                        icon: Icons.local_shipping,
-                        iconColor: const Color(0xFF0D9488),
-                        iconBg: const Color(0xFFE6F4F1),
-                      ),
-                    ),
+                    for (int i = 0; i < kpiCards.length; i++) ...[
+                      Expanded(child: kpiCards[i]),
+                      if (i < kpiCards.length - 1) const SizedBox(width: 12),
+                    ],
                   ],
+                )
+              else
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: kpiCards
+                      .map((c) => SizedBox(width: (constraints.maxWidth - 52) / 2, child: c))
+                      .toList(),
                 ),
-              ),
 
               const SizedBox(height: 24),
 
@@ -486,45 +479,49 @@ class DashboardScreen extends StatelessWidget {
     required Color iconBg,
   }) {
     return CustomCard(
-      padding: const EdgeInsets.all(16),
-      child: Row(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: iconBg,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: iconColor, size: 24),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
                   title,
-                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary, fontWeight: FontWeight.w600),
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary, fontWeight: FontWeight.w600),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: TextStyle(fontSize: 10, color: iconColor, fontWeight: FontWeight.bold),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+                child: Icon(icon, color: iconColor, size: 15),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+              maxLines: 1,
             ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            subtitle,
+            style: TextStyle(fontSize: 10.5, color: iconColor, fontWeight: FontWeight.bold),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
@@ -546,7 +543,7 @@ class DashboardScreen extends StatelessWidget {
                     SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        'Low Stock Alert',
+                        'Low Stock',
                         style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.textPrimary),
                         overflow: TextOverflow.ellipsis,
                         maxLines: 1,
@@ -699,13 +696,15 @@ class DashboardScreen extends StatelessWidget {
           ),
           const Divider(height: 12, color: AppColors.border),
           const SizedBox(height: 8),
-          GridView.count(
+          GridView(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 3,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 1.35,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              mainAxisExtent: 68,
+            ),
             children: [
               _buildQuickActionButton(label: 'New Sale', icon: Icons.add_shopping_cart, color: const Color(0xFF10B981), onTap: () => onNavigate(1)),
               _buildQuickActionButton(label: 'New Purchase', icon: Icons.add_chart, color: const Color(0xFF3B82F6), onTap: () => onNavigate(2)),

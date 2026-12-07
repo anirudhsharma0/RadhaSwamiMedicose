@@ -1276,15 +1276,23 @@ class _PosBillingScreenState extends State<PosBillingScreen> {
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      const Text(
-                                        'Billing Item Details',
-                                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primaryLight),
+                                      const Expanded(
+                                        child: Text(
+                                          'Billing Item Details',
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.primaryLight),
+                                        ),
                                       ),
                                       TextButton.icon(
+                                        style: TextButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                          minimumSize: Size.zero,
+                                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                        ),
                                         onPressed: () => _showAddManualItemDialog(context, posProvider),
-                                        icon: const Icon(Icons.add_circle, size: 15, color: AppColors.primary),
+                                        icon: const Icon(Icons.add_circle, size: 14, color: AppColors.primary),
                                         label: const Text(
-                                          'Add Manual Amount',
+                                          'Manual',
                                           style: TextStyle(color: AppColors.primary, fontSize: 12, fontWeight: FontWeight.bold),
                                         ),
                                       ),
@@ -1584,19 +1592,25 @@ class _PosBillingScreenState extends State<PosBillingScreen> {
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Row(
-                                        children: [
-                                          const Icon(Icons.shopping_cart, color: AppColors.primary, size: 20),
-                                          const SizedBox(width: 8),
-                                          const Text(
-                                            'Active Billing Receipt Cart',
-                                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primaryLight),
-                                          ),
-                                        ],
+                                      const Expanded(
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.shopping_cart, color: AppColors.primary, size: 18),
+                                            SizedBox(width: 6),
+                                            Expanded(
+                                              child: Text(
+                                                'Active Billing Receipt Cart',
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: AppColors.primaryLight),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
+                                      const SizedBox(width: 8),
                                       Text(
-                                        '${posProvider.cartItems.length} Item(s) Added',
-                                        style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.bold, fontSize: 13),
+                                        '${posProvider.cartItems.length} Item(s)',
+                                        style: const TextStyle(color: AppColors.textSecondary, fontWeight: FontWeight.bold, fontSize: 12),
                                       )
                                     ],
                                   ),
